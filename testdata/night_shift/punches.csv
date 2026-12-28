@@ -1,0 +1,3 @@
+employee_id,name,timestamp,type,device
+E003,王五,2026-12-28 22:00,in,gate-2
+E003,王五,2026-12-29 06:00,out,gate-2

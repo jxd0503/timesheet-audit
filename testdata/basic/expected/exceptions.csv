@@ -1,0 +1,2 @@
+date,employee_id,code,rule_id,minutes,message
+2026-12-28,E002,LATE,ATT-05,5,arrived 5m late beyond grace 5m

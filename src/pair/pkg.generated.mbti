@@ -1,0 +1,35 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/src/pair"
+
+import {
+  "jxd0503/timesheet-audit/src/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn pair_punches(Array[@model.Punch]) -> PairResult
+
+pub fn total_segment_minutes(Array[Segment]) -> Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct PairResult {
+  segments : Array[Segment]
+  exceptions : Array[@model.ExceptionItem]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Segment {
+  employee_id : String
+  name : String
+  start_abs : Int32
+  end_abs : Int32
+  start_line : Int32
+  end_line : Int32
+}
+
+// Type aliases
+
+// Traits

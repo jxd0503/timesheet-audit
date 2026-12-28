@@ -1,0 +1,10 @@
+import {
+  "jxd0503/timesheet-audit/src/model",
+  "jxd0503/timesheet-audit/src/timeutil",
+  "jxd0503/timesheet-audit/src/pair",
+}
+
+import {
+  "jxd0503/timesheet-audit/src/model",
+  "jxd0503/timesheet-audit/src/timeutil",
+} for "test"

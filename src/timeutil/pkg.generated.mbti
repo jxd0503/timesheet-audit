@@ -1,0 +1,47 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/src/timeutil"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn civil_from_days(Int32) -> (Int32, Int32, Int32)
+
+pub fn days_from_civil(Int32, Int32, Int32) -> Int32
+
+pub fn days_in_month(Int32, Int32) -> Int32
+
+pub fn format_clock(Int32) -> String
+
+pub fn format_date(Int32) -> String
+
+pub fn format_duration(Int32) -> String
+
+pub fn is_leap_year(Int32) -> Bool
+
+pub fn night_overlap(Int32, Int32, Int32, Int32) -> Int32
+
+pub fn overlap_minutes(Int32, Int32, Int32, Int32) -> Int32
+
+pub fn parse_clock(StringView) -> Int32 raise TimeError
+
+pub fn parse_date(StringView) -> Int32 raise TimeError
+
+pub fn parse_timestamp(StringView) -> (String, Int32, Int32) raise TimeError
+
+pub fn stamp_of(Int32) -> (String, String)
+
+pub fn weekday_iso(Int32) -> Int32
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror TimeError {
+  TimeError(String)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

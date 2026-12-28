@@ -1,0 +1,143 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/src/model"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Adjustment {
+  employee_id : String
+  date : String
+  kind : AdjustmentKind
+  minutes : Int32
+  note : String
+  line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AdjustmentKind {
+  PatchIn
+  PatchOut
+  Leave
+  OtApproved
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DailyResult {
+  employee_id : String
+  name : String
+  date : String
+  day_kind : DayKind
+  shift_id : String
+  scheduled_minutes : Int32
+  late_minutes : Int32
+  early_minutes : Int32
+  normal_minutes : Int32
+  workday_ot_minutes : Int32
+  restday_ot_minutes : Int32
+  holiday_ot_minutes : Int32
+  night_minutes : Int32
+  missing_punch : Bool
+  exceptions : Array[ExceptionItem]
+  traces : Array[RuleTrace]
+}
+pub fn DailyResult::total_ot(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DayKind {
+  Workday
+  Restday
+  Holiday
+}
+pub fn DayKind::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExceptionItem {
+  employee_id : String
+  date : String
+  code : String
+  rule_id : String
+  message : String
+  minutes : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MonthlySummary {
+  employee_id : String
+  name : String
+  days_recorded : Int32
+  scheduled_minutes : Int32
+  normal_minutes : Int32
+  late_minutes : Int32
+  early_minutes : Int32
+  workday_ot_minutes : Int32
+  restday_ot_minutes : Int32
+  holiday_ot_minutes : Int32
+  night_minutes : Int32
+  missing_punch_days : Int32
+  exception_count : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Punch {
+  employee_id : String
+  name : String
+  date : String
+  minute : Int32
+  abs_minute : Int32
+  kind : PunchKind
+  device : String
+  line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PunchKind {
+  In
+  Out
+  Unknown
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RuleSet {
+  name : String
+  shifts : Array[ShiftDef]
+  default_shift : String
+  grace_late_min : Int32
+  grace_early_min : Int32
+  rounding_min : Int32
+  night_start_min : Int32
+  night_end_min : Int32
+  min_rest_min : Int32
+  max_continuous_min : Int32
+  workweek : Array[Int32]
+  holidays : Array[String]
+  make_up_workdays : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RuleTrace {
+  rule_id : String
+  employee_id : String
+  date : String
+  formula : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShiftDef {
+  id : String
+  name : String
+  start_min : Int32
+  end_min : Int32
+  break_minutes : Int32
+  break_threshold_min : Int32
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,590 @@
+// Audit engine: assign paired segments to shifts, classify calendar days and
+// compute daily / monthly figures with an explicit rule trace.
+//
+// Rule identifiers used in the output:
+//   SHIFT-01  scheduled minutes = shift span - unpaid break (minus leave)
+//   ATT-05    LATE          late arrival beyond grace_late_min
+//   ATT-06    EARLY_LEAVE   early departure beyond grace_early_min
+//   WORK-01   normal work time capped at scheduled minutes after leave
+//   OT-01     workday extension overtime
+//   OT-02     rest-day overtime
+//   OT-03     statutory-holiday overtime
+//   OT-04     unapproved overtime is excluded from paid overtime
+//   BREAK-01  break deduction threshold
+//   NIGHT-01  night-shift minutes tag
+//   REST-01   single continuous interval exceeds max_continuous_min
+//   REST-02   rest gap between two intervals is below min_rest_min
+
+///|
+#derive(Eq, Debug)
+pub(all) struct AuditResult {
+  daily : Array[@model.DailyResult]
+  exceptions : Array[@model.ExceptionItem]
+  summaries : Array[@model.MonthlySummary]
+  pair_exceptions : Array[@model.ExceptionItem]
+}
+
+///|
+#derive(Eq, Debug)
+struct DayKey {
+  employee_id : String
+  name : String
+  date_index : Int32
+  shift_index : Int32
+}
+
+///|
+fn floor_to(value : Int32, unit : Int32) -> Int32 {
+  if value <= 0 {
+    0
+  } else {
+    value - value % unit
+  }
+}
+
+///|
+fn abs_int(value : Int32) -> Int32 {
+  if value < 0 {
+    -value
+  } else {
+    value
+  }
+}
+
+///|
+/// Pick the shift template whose scheduled start is closest to the segment's
+/// start (allowing the shift to start on the previous day for night shifts).
+/// Returns (shift date index, shift index in rules.shifts).
+fn locate_shift(rules : @model.RuleSet, start_abs : Int32) -> (Int32, Int32) {
+  let base_day = start_abs / 1440
+  let mut best_day = base_day
+  let mut best_shift = 0
+  let mut best_dist = 1000000000
+  let deltas = [0, -1, 1]
+  for si = 0; si < rules.shifts.length(); si = si + 1 {
+    let shift = rules.shifts[si]
+    for delta in deltas {
+      let candidate_day = base_day + delta
+      let candidate_start = candidate_day * 1440 + shift.start_min
+      let dist = abs_int(start_abs - candidate_start)
+      if dist < best_dist {
+        best_dist = dist
+        best_day = candidate_day
+        best_shift = si
+      }
+    }
+  }
+  (best_day, best_shift)
+}
+
+///|
+fn day_kind_of(
+  rules : @model.RuleSet,
+  date : String,
+  day_index : Int32,
+) -> @model.DayKind {
+  if rules.holidays.contains(date) {
+    @model.Holiday
+  } else if rules.make_up_workdays.contains(date) {
+    @model.Workday
+  } else if rules.workweek.contains(@timeutil.weekday_iso(day_index)) {
+    @model.Workday
+  } else {
+    @model.Restday
+  }
+}
+
+///|
+fn mk_exception(
+  employee_id : String,
+  date : String,
+  code : String,
+  rule_id : String,
+  message : String,
+  minutes : Int32,
+) -> @model.ExceptionItem {
+  { employee_id, date, code, rule_id, message, minutes, }
+}
+
+///|
+fn mk_trace(
+  rule_id : String,
+  employee_id : String,
+  date : String,
+  formula : String,
+) -> @model.RuleTrace {
+  { rule_id, employee_id, date, formula, }
+}
+
+///|
+fn min_int(a : Int32, b : Int32) -> Int32 {
+  if a < b {
+    a
+  } else {
+    b
+  }
+}
+
+///|
+/// Run the full audit: patches are merged into the punch stream, punches are
+/// paired, segments are grouped per employee per shift date and every figure
+/// is calculated with an attached rule trace.
+pub fn audit(
+  rules : @model.RuleSet,
+  punches : Array[@model.Punch],
+  adjustments : Array[@model.Adjustment],
+) -> AuditResult {
+  // 1. Convert patch vouchers into synthetic punches.
+  let all_punches = punches.copy()
+  for adj in adjustments {
+    match adj.kind {
+      @model.PatchIn | @model.PatchOut => {
+        let day_index = @timeutil.parse_date(adj.date) catch { _ => 0 }
+        let abs_minute = day_index * 1440 + adj.minutes
+        all_punches.push({
+          employee_id: adj.employee_id,
+          name: "",
+          date: @timeutil.format_date(abs_minute / 1440),
+          minute: abs_minute % 1440,
+          abs_minute,
+          kind: if adj.kind == @model.PatchIn {
+            @model.In
+          } else {
+            @model.Out
+          },
+          device: "adjustment",
+          line: adj.line,
+        })
+      }
+      _ => ()
+    }
+  }
+  // 2. Pair punches.
+  let paired = @pair.pair_punches(all_punches)
+  let exceptions : Array[@model.ExceptionItem] = []
+  for e in paired.exceptions {
+    exceptions.push(e)
+  }
+  // 3. Group segments by (employee, shift date).
+  let keys : Array[DayKey] = []
+  let key_map : Map[String, Int32] = Map([])
+  // segments per key, stored as arrays of indices into paired.segments
+  let grouped : Array[Array[@pair.Segment]] = []
+  for seg in paired.segments {
+    let (date_index, shift_index) = locate_shift(rules, seg.start_abs)
+    let map_key = "\{seg.employee_id}|\{date_index}"
+    match key_map.get(map_key) {
+      Some(idx) => grouped[idx].push(seg)
+      None => {
+        key_map.set(map_key, keys.length())
+        keys.push({
+          employee_id: seg.employee_id,
+          name: seg.name,
+          date_index,
+          shift_index,
+        })
+        grouped.push([seg])
+      }
+    }
+  }
+  let order : Array[Int32] = []
+  for i = 0; i < keys.length(); i = i + 1 {
+    order.push(i)
+  }
+  order.sort_by(fn(a, b) {
+    let ka = keys[a]
+    let kb = keys[b]
+    if ka.date_index < kb.date_index {
+      -1
+    } else if ka.date_index > kb.date_index {
+      1
+    } else if ka.employee_id < kb.employee_id {
+      -1
+    } else if ka.employee_id > kb.employee_id {
+      1
+    } else {
+      0
+    }
+  })
+  let daily : Array[@model.DailyResult] = []
+  for oi = 0; oi < order.length(); oi = oi + 1 {
+    let idx = order[oi]
+    let key = keys[idx]
+    let segs = grouped[idx]
+    let date = @timeutil.format_date(key.date_index)
+    let shift = rules.shifts[key.shift_index]
+    let shift_span = shift.end_min - shift.start_min
+    let scheduled_full = shift_span - shift.break_minutes
+    let scheduled_start = key.date_index * 1440 + shift.start_min
+    let scheduled_end = scheduled_start + shift_span
+    // Adjustments for this employee and shift date.
+    let mut leave_minutes = 0
+    let mut approved_ot = 0
+    for adj in adjustments {
+      if adj.employee_id == key.employee_id && adj.date == date {
+        match adj.kind {
+          @model.Leave => leave_minutes = leave_minutes + adj.minutes
+          @model.OtApproved => approved_ot = approved_ot + adj.minutes
+          _ => ()
+        }
+      }
+    }
+    leave_minutes = min_int(leave_minutes, scheduled_full)
+    let scheduled = scheduled_full - leave_minutes
+    // Gross worked minutes and the earliest start / latest end.
+    let mut gross = 0
+    let mut first_start = segs[0].start_abs
+    let mut last_end = segs[0].end_abs
+    let mut max_seg = 0
+    for s in segs {
+      let dur = s.end_abs - s.start_abs
+      gross = gross + dur
+      if s.start_abs < first_start {
+        first_start = s.start_abs
+      }
+      if s.end_abs > last_end {
+        last_end = s.end_abs
+      }
+      if dur > max_seg {
+        max_seg = dur
+      }
+    }
+    let break_deduction = if shift.break_minutes > 0 &&
+      gross >= shift.break_threshold_min {
+      shift.break_minutes
+    } else {
+      0
+    }
+    let net_worked = gross - break_deduction
+    let day_kind = day_kind_of(rules, date, key.date_index)
+    // Late / early only apply to scheduled workdays; rest-day and holiday
+    // attendance is overtime regardless of the clock.
+    let late = if day_kind == @model.Workday {
+      let late_raw = first_start - scheduled_start - rules.grace_late_min
+      if late_raw > 0 {
+        late_raw
+      } else {
+        0
+      }
+    } else {
+      0
+    }
+    let early = if day_kind == @model.Workday {
+      let early_raw = scheduled_end - last_end - rules.grace_early_min
+      if early_raw > 0 {
+        early_raw
+      } else {
+        0
+      }
+    } else {
+      0
+    }
+    // Overtime split by day kind.
+    let mut normal = 0
+    let mut raw_ot = 0
+    let mut ot_rule = "OT-01"
+    match day_kind {
+      @model.Workday => {
+        normal = min_int(net_worked, scheduled)
+        raw_ot = if net_worked > scheduled { net_worked - scheduled } else { 0 }
+        ot_rule = "OT-01"
+      }
+      @model.Restday => {
+        normal = 0
+        raw_ot = net_worked
+        ot_rule = "OT-02"
+      }
+      @model.Holiday => {
+        normal = 0
+        raw_ot = net_worked
+        ot_rule = "OT-03"
+      }
+    }
+    let ot_rounded = floor_to(raw_ot, rules.rounding_min)
+    let ot_paid = min_int(ot_rounded, approved_ot)
+    let ot_unapproved = ot_rounded - ot_paid
+    let workday_ot = if day_kind == @model.Workday { ot_paid } else { 0 }
+    let restday_ot = if day_kind == @model.Restday { ot_paid } else { 0 }
+    let holiday_ot = if day_kind == @model.Holiday { ot_paid } else { 0 }
+    // Night minutes: overlap of each segment with the nightly window.
+    let mut night_raw = 0
+    for s in segs {
+      night_raw = night_raw +
+        @timeutil.night_overlap(
+          s.start_abs,
+          s.end_abs,
+          rules.night_start_min,
+          rules.night_end_min,
+        )
+    }
+    let night = min_int(night_raw, net_worked)
+    // Per-day exceptions and traces.
+    let day_exceptions : Array[@model.ExceptionItem] = []
+    let traces : Array[@model.RuleTrace] = []
+    traces.push(
+      mk_trace(
+        "SHIFT-01",
+        key.employee_id,
+        date,
+        "shift=\{shift.id} \{@timeutil.format_clock(shift.start_min)}-\{@timeutil.format_clock(shift.end_min)} span=\{shift_span}m break=\{break_deduction}m leave=\{leave_minutes}m -> scheduled=\{scheduled}m",
+      ),
+    )
+    if late > 0 {
+      let ex = mk_exception(
+        key.employee_id,
+        date,
+        "LATE",
+        "ATT-05",
+        "arrived \{late}m late beyond grace \{rules.grace_late_min}m",
+        late,
+      )
+      day_exceptions.push(ex)
+      traces.push(
+        mk_trace(
+          "ATT-05",
+          key.employee_id,
+          date,
+          "first_in=\{@timeutil.format_clock(first_start % 1440)} scheduled_start=\{@timeutil.format_clock(shift.start_min)} grace=\{rules.grace_late_min}m -> late=\{late}m",
+        ),
+      )
+    }
+    if early > 0 {
+      let ex = mk_exception(
+        key.employee_id,
+        date,
+        "EARLY_LEAVE",
+        "ATT-06",
+        "left \{early}m early beyond grace \{rules.grace_early_min}m",
+        early,
+      )
+      day_exceptions.push(ex)
+      traces.push(
+        mk_trace(
+          "ATT-06",
+          key.employee_id,
+          date,
+          "last_out=\{@timeutil.format_clock(last_end % 1440)} scheduled_end=\{@timeutil.format_clock(shift.end_min % 1440)} grace=\{rules.grace_early_min}m -> early=\{early}m",
+        ),
+      )
+    }
+    if max_seg > rules.max_continuous_min {
+      day_exceptions.push(
+        mk_exception(
+          key.employee_id,
+          date,
+          "LONG_SHIFT",
+          "REST-01",
+          "continuous interval of \{max_seg}m exceeds the limit \{rules.max_continuous_min}m",
+          max_seg - rules.max_continuous_min,
+        ),
+      )
+    }
+    traces.push(
+      mk_trace(
+        "WORK-01",
+        key.employee_id,
+        date,
+        "gross=\{gross}m break=-\{break_deduction}m (threshold=\{shift.break_threshold_min}m) net=\{net_worked}m cap=\{scheduled}m -> normal=\{normal}m",
+      ),
+    )
+    if ot_rounded > 0 {
+      traces.push(
+        mk_trace(
+          ot_rule,
+          key.employee_id,
+          date,
+          "day_kind=\{day_kind.label()} raw_ot=\{raw_ot}m round_down=\{rules.rounding_min}m -> ot=\{ot_rounded}m approved=\{approved_ot}m paid=\{ot_paid}m",
+        ),
+      )
+    }
+    if ot_unapproved > 0 {
+      day_exceptions.push(
+        mk_exception(
+          key.employee_id,
+          date,
+          "UNAPPROVED_OVERTIME",
+          "OT-04",
+          "\{ot_unapproved}m overtime has no approval voucher and is not paid",
+          ot_unapproved,
+        ),
+      )
+    }
+    if night > 0 {
+      traces.push(
+        mk_trace(
+          "NIGHT-01",
+          key.employee_id,
+          date,
+          "overlap with \{@timeutil.format_clock(rules.night_start_min)}-\{@timeutil.format_clock(rules.night_end_min)} -> night=\{night}m (tag, not additive)",
+        ),
+      )
+    }
+    // Missing punch flag comes from the pairing stage for the same employee/date.
+    let mut missing_punch = false
+    for pe in paired.exceptions {
+      if pe.employee_id == key.employee_id &&
+        (pe.code == "MISSING_OUT" || pe.code == "ORPHAN_OUT") &&
+        pe.date == date {
+        missing_punch = true
+      }
+    }
+    for e in day_exceptions {
+      exceptions.push(e)
+    }
+    daily.push({
+      employee_id: key.employee_id,
+      name: key.name,
+      date,
+      day_kind,
+      shift_id: shift.id,
+      scheduled_minutes: scheduled,
+      late_minutes: late,
+      early_minutes: early,
+      normal_minutes: normal,
+      workday_ot_minutes: workday_ot,
+      restday_ot_minutes: restday_ot,
+      holiday_ot_minutes: holiday_ot,
+      night_minutes: night,
+      missing_punch,
+      exceptions: day_exceptions,
+      traces,
+    })
+  }
+  // 4. Rest-gap check across consecutive intervals of the same employee.
+  let sorted_segs = paired.segments.copy()
+  sorted_segs.sort_by(fn(a, b) {
+    if a.employee_id < b.employee_id {
+      -1
+    } else if a.employee_id > b.employee_id {
+      1
+    } else if a.start_abs < b.start_abs {
+      -1
+    } else if a.start_abs > b.start_abs {
+      1
+    } else {
+      0
+    }
+  })
+  for i = 1; i < sorted_segs.length(); i = i + 1 {
+    let prev = sorted_segs[i - 1]
+    let cur = sorted_segs[i]
+    if prev.employee_id == cur.employee_id {
+      let gap = cur.start_abs - prev.end_abs
+      // Only check the rest between different shift dates; gaps inside one
+      // shift date are split-shift breaks, not daily rest.
+      let different_day = prev.start_abs / 1440 != cur.start_abs / 1440
+      if different_day && gap >= 0 && gap < rules.min_rest_min {
+        exceptions.push(
+          mk_exception(
+            cur.employee_id,
+            @timeutil.format_date(cur.start_abs / 1440),
+            "INSUFFICIENT_REST",
+            "REST-02",
+            "rest gap of \{gap}m is below the minimum \{rules.min_rest_min}m",
+            gap,
+          ),
+        )
+      }
+    }
+  }
+  // 5. Sort exceptions deterministically.
+  exceptions.sort_by(fn(a, b) {
+    if a.date < b.date {
+      -1
+    } else if a.date > b.date {
+      1
+    } else if a.employee_id < b.employee_id {
+      -1
+    } else if a.employee_id > b.employee_id {
+      1
+    } else if a.code < b.code {
+      -1
+    } else if a.code > b.code {
+      1
+    } else {
+      0
+    }
+  })
+  // 6. Monthly summary per employee.
+  let summaries = summarize(daily, exceptions)
+  { daily, exceptions, summaries, pair_exceptions: paired.exceptions, }
+}
+
+///|
+/// Roll daily results up per employee.
+pub fn summarize(
+  daily : Array[@model.DailyResult],
+  exceptions : Array[@model.ExceptionItem],
+) -> Array[@model.MonthlySummary] {
+  let ids : Array[String] = []
+  let names : Array[String] = []
+  for d in daily {
+    let mut found = -1
+    for i = 0; i < ids.length(); i = i + 1 {
+      if ids[i] == d.employee_id {
+        found = i
+      }
+    }
+    if found < 0 {
+      ids.push(d.employee_id)
+      names.push(d.name)
+    }
+  }
+  // Fill rows in a second pass so the order follows first appearance.
+  let out : Array[@model.MonthlySummary] = []
+  for i = 0; i < ids.length(); i = i + 1 {
+    let id = ids[i]
+    let mut name = names[i]
+    let mut days_recorded = 0
+    let mut scheduled = 0
+    let mut normal = 0
+    let mut late = 0
+    let mut early = 0
+    let mut wd_ot = 0
+    let mut rd_ot = 0
+    let mut hol_ot = 0
+    let mut night = 0
+    let mut missing_days = 0
+    let mut exc_count = 0
+    for d in daily {
+      if d.employee_id == id {
+        if d.name != "" {
+          name = d.name
+        }
+        days_recorded = days_recorded + 1
+        scheduled = scheduled + d.scheduled_minutes
+        normal = normal + d.normal_minutes
+        late = late + d.late_minutes
+        early = early + d.early_minutes
+        wd_ot = wd_ot + d.workday_ot_minutes
+        rd_ot = rd_ot + d.restday_ot_minutes
+        hol_ot = hol_ot + d.holiday_ot_minutes
+        night = night + d.night_minutes
+        if d.missing_punch {
+          missing_days = missing_days + 1
+        }
+      }
+    }
+    for e in exceptions {
+      if e.employee_id == id {
+        exc_count = exc_count + 1
+      }
+    }
+    out.push({
+      employee_id: id,
+      name,
+      days_recorded,
+      scheduled_minutes: scheduled,
+      normal_minutes: normal,
+      late_minutes: late,
+      early_minutes: early,
+      workday_ot_minutes: wd_ot,
+      restday_ot_minutes: rd_ot,
+      holiday_ot_minutes: hol_ot,
+      night_minutes: night,
+      missing_punch_days: missing_days,
+      exception_count: exc_count,
+    })
+  }
+  out
+}

@@ -1,0 +1,3 @@
+date,employee_id,code,rule_id,minutes,message
+2026-12-28,E005,UNAPPROVED_OVERTIME,OT-04,150,150m overtime has no approval voucher and is not paid
+2026-12-28,E006,DUPLICATE_PUNCH,ATT-03,0,duplicate in-punch at 08:30; extra record ignored

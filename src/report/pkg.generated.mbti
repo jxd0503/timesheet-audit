@@ -1,0 +1,30 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/src/report"
+
+import {
+  "jxd0503/timesheet-audit/src/compute",
+  "jxd0503/timesheet-audit/src/model",
+}
+
+// Values
+pub const DAILY_HEADER : String = "date,employee_id,name,day_kind,shift_id,scheduled_minutes,late_minutes,early_minutes,normal_minutes,workday_ot_minutes,restday_ot_minutes,holiday_ot_minutes,night_minutes,missing_punch,overtime_unapproved_minutes"
+
+pub const EXCEPTION_HEADER : String = "date,employee_id,code,rule_id,minutes,message"
+
+pub const SUMMARY_HEADER : String = "employee_id,name,days_recorded,scheduled_minutes,normal_minutes,late_minutes,early_minutes,workday_ot_minutes,restday_ot_minutes,holiday_ot_minutes,night_minutes,missing_punch_days,exception_count"
+
+pub fn audit_markdown(@model.RuleSet, @compute.AuditResult) -> String
+
+pub fn daily_csv(Array[@model.DailyResult]) -> String
+
+pub fn exceptions_csv(Array[@model.ExceptionItem]) -> String
+
+pub fn summary_csv(Array[@model.MonthlySummary]) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

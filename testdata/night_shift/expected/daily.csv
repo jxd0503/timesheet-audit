@@ -1,0 +1,2 @@
+date,employee_id,name,day_kind,shift_id,scheduled_minutes,late_minutes,early_minutes,normal_minutes,workday_ot_minutes,restday_ot_minutes,holiday_ot_minutes,night_minutes,missing_punch,overtime_unapproved_minutes
+2026-12-28,E003,王五,workday,night,420,0,0,420,0,0,0,420,false,0

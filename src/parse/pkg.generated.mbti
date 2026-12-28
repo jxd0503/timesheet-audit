@@ -1,0 +1,39 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/src/parse"
+
+import {
+  "jxd0503/timesheet-audit/src/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn csv_escape(String) -> String
+
+pub fn csv_line(Array[String]) -> String
+
+pub fn normalize_header(String) -> String
+
+pub fn parse_adjustments(String) -> Array[@model.Adjustment] raise ParseError
+
+pub fn parse_csv(String) -> Array[CsvRow] raise ParseError
+
+pub fn parse_punches(String) -> Array[@model.Punch] raise ParseError
+
+pub fn parse_rules(String) -> @model.RuleSet raise ParseError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror ParseError {
+  ParseError(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct CsvRow {
+  line : Int32
+  fields : Array[String]
+}
+
+// Type aliases
+
+// Traits

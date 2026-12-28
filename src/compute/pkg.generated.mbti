@@ -1,0 +1,30 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/src/compute"
+
+import {
+  "jxd0503/timesheet-audit/src/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn audit(@model.RuleSet, Array[@model.Punch], Array[@model.Adjustment]) -> AuditResult
+
+pub fn summarize(Array[@model.DailyResult], Array[@model.ExceptionItem]) -> Array[@model.MonthlySummary]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AuditResult {
+  daily : Array[@model.DailyResult]
+  exceptions : Array[@model.ExceptionItem]
+  summaries : Array[@model.MonthlySummary]
+  pair_exceptions : Array[@model.ExceptionItem]
+}
+
+#derive(Eq, @debug.Debug)
+type DayKey
+
+// Type aliases
+
+// Traits

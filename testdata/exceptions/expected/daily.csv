@@ -1,0 +1,4 @@
+date,employee_id,name,day_kind,shift_id,scheduled_minutes,late_minutes,early_minutes,normal_minutes,workday_ot_minutes,restday_ot_minutes,holiday_ot_minutes,night_minutes,missing_punch,overtime_unapproved_minutes
+2026-12-28,E004,赵六,workday,day,480,0,0,480,0,0,0,0,false,0
+2026-12-28,E005,孙七,workday,day,480,0,0,480,0,0,0,0,false,150
+2026-12-28,E006,周八,workday,day,480,0,0,480,0,0,0,0,false,0

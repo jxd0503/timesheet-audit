@@ -1,0 +1,12 @@
+import {
+  "jxd0503/timesheet-audit/src/model",
+  "jxd0503/timesheet-audit/src/parse",
+  "jxd0503/timesheet-audit/src/compute",
+  "jxd0503/timesheet-audit/src/report",
+  "moonbitlang/core/env",
+  "moonbitlang/core/async/fs",
+}
+
+supported_targets = "-all+native"
+
+pkgtype(kind: "executable")

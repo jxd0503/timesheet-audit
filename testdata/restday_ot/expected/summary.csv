@@ -1,0 +1,2 @@
+employee_id,name,days_recorded,scheduled_minutes,normal_minutes,late_minutes,early_minutes,workday_ot_minutes,restday_ot_minutes,holiday_ot_minutes,night_minutes,missing_punch_days,exception_count
+E001,张三,1,480,0,0,0,0,240,0,0,0,0

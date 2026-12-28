@@ -1,0 +1,5 @@
+employee_id,name,timestamp,type,device
+E001,张三,2026-12-28 08:30,in,gate-1
+E001,张三,2026-12-28 17:30,out,gate-1
+E002,李四,2026-12-28 08:40,in,gate-1
+E002,李四,2026-12-28 17:25,out,gate-1
