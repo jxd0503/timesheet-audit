@@ -2,18 +2,20 @@
 //
 // Usage:
 //   tsa compute --punches <punches.csv> --rules <rules.json>
-//               [--adjust <adjustments.csv>] [--out <dir>] [--quiet]
+//               [--adjust <adjustments.csv>] [--out <dir>] [--format csv|json] [--quiet]
 
 ///|
 fn usage() -> String {
   "Usage:\n" +
-  "  tsa compute --punches <punches.csv> --rules <rules.json> [--adjust <adjustments.csv>] [--out <dir>] [--quiet]\n" +
+  "  tsa compute --punches <punches.csv> --rules <rules.json> [--adjust <adjustments.csv>] [--out <dir>] [--format csv|json] [--quiet]\n" +
   "\n" +
   "Writes into <dir> (default: out):\n" +
   "  daily.csv        per-employee per-day work, overtime and night minutes\n" +
   "  exceptions.csv   anomalies with rule ids (late, missing punch, unapproved overtime, ...)\n" +
   "  summary.csv      monthly roll-up per employee\n" +
   "  audit.md         human-readable calculation trace\n" +
+  "With --format json a single result.json is written instead (daily rows with nested\n" +
+  "exceptions and traces, top-level exceptions and monthly summaries).\n" +
   "\n" +
   "Exit codes: 0 ok, 1 input/parse error, 2 usage error"
 }
@@ -24,6 +26,7 @@ async fn run_compute(
   rules_path : String,
   adjust_path : String,
   out_dir : String,
+  format : String,
   quiet : Bool,
 ) -> Unit {
   let rules_text = @fs.read_text(rules_path)
@@ -38,16 +41,20 @@ async fn run_compute(
   }
   let result = @compute.audit(rules, punches, adjustments)
   @fs.mkdir(out_dir, recursive=true, allow_existing=true)
-  @fs.write_text(out_dir + "/daily.csv", @report.daily_csv(result.daily))
-  @fs.write_text(
-    out_dir + "/exceptions.csv",
-    @report.exceptions_csv(result.exceptions),
-  )
-  @fs.write_text(
-    out_dir + "/summary.csv",
-    @report.summary_csv(result.summaries),
-  )
-  @fs.write_text(out_dir + "/audit.md", @report.audit_markdown(rules, result))
+  if format == "json" {
+    @fs.write_text(out_dir + "/result.json", @report.result_json(rules, result))
+  } else {
+    @fs.write_text(out_dir + "/daily.csv", @report.daily_csv(result.daily))
+    @fs.write_text(
+      out_dir + "/exceptions.csv",
+      @report.exceptions_csv(result.exceptions),
+    )
+    @fs.write_text(
+      out_dir + "/summary.csv",
+      @report.summary_csv(result.summaries),
+    )
+    @fs.write_text(out_dir + "/audit.md", @report.audit_markdown(rules, result))
+  }
   if !quiet {
     let mut total_normal = 0
     let mut total_ot = 0
@@ -66,9 +73,13 @@ async fn run_compute(
     println(
       "  normal=\{total_normal}m paid_ot=\{total_ot}m night=\{total_night}m",
     )
-    println(
-      "  wrote \{out_dir}/daily.csv, exceptions.csv, summary.csv, audit.md",
-    )
+    if format == "json" {
+      println("  wrote \{out_dir}/result.json")
+    } else {
+      println(
+        "  wrote \{out_dir}/daily.csv, exceptions.csv, summary.csv, audit.md",
+      )
+    }
   }
 }
 
@@ -89,6 +100,7 @@ async fn main {
   let mut rules_path = ""
   let mut adjust_path = ""
   let mut out_dir = "out"
+  let mut format = "csv"
   let mut quiet = false
   let mut i = 2
   let mut usage_error = false
@@ -126,6 +138,14 @@ async fn main {
           usage_error = true
           break
         }
+      "--format" =>
+        if i + 1 < argv.length() {
+          format = argv[i + 1]
+          i = i + 2
+        } else {
+          usage_error = true
+          break
+        }
       "--quiet" => {
         quiet = true
         i = i + 1
@@ -137,12 +157,16 @@ async fn main {
       }
     }
   }
+  if format != "csv" && format != "json" {
+    println("unknown format: \{format} (expected csv or json)")
+    usage_error = true
+  }
   if usage_error || punches_path == "" || rules_path == "" {
     println(usage())
     @env.exit(2)
     return
   }
-  run_compute(punches_path, rules_path, adjust_path, out_dir, quiet) catch {
+  run_compute(punches_path, rules_path, adjust_path, out_dir, format, quiet) catch {
     @parse.ParseError(message) => {
       println("error: \{message}")
       @env.exit(1)

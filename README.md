@@ -35,6 +35,12 @@ moon run cmd/main -- compute \
   --adjust testdata/restday_ot/adjustments.csv \
   --out out/restday_ot
 
+# 以单个 JSON 文件输出（适合脚本或其他系统接入）
+moon run cmd/main -- compute \
+  --punches testdata/basic/punches.csv \
+  --rules testdata/rules.json \
+  --out out/basic_json --format json
+
 # 全部 4 个场景与黄金输出比对
 bash scripts/check_golden.sh
 ```
@@ -47,6 +53,8 @@ bash scripts/check_golden.sh
 | `exceptions.csv` | 异常清单：缺卡、重复打卡、迟到、早退、未审批加班、超长连续工作、休息不足 |
 | `summary.csv` | 月度每人汇总 |
 | `audit.md` | 人读版审计轨迹：每天每条规则的代入算式与例外列表 |
+
+加 `--format json` 时不再写上面四个文件，只写一个 `result.json`：顶层是 `tool`、`rule_set`、`daily`、`exceptions`、`summaries`；每条 `daily` 里嵌套当天的 `exceptions` 和 `traces`（规则编号 + 算式），字段与 CSV 一一对应。
 
 ## 输入格式
 

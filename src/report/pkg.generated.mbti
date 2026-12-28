@@ -19,6 +19,10 @@ pub fn daily_csv(Array[@model.DailyResult]) -> String
 
 pub fn exceptions_csv(Array[@model.ExceptionItem]) -> String
 
+pub fn json_escape(String) -> String
+
+pub fn result_json(@model.RuleSet, @compute.AuditResult) -> String
+
 pub fn summary_csv(Array[@model.MonthlySummary]) -> String
 
 // Errors

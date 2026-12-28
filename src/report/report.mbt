@@ -159,3 +159,164 @@ pub fn audit_markdown(
   lines.push("")
   join_lines(lines)
 }
+
+///|
+/// Escape a string for use as a JSON string literal.
+pub fn json_escape(s : String) -> String {
+  s.replace_all(old="\\", new="\\\\")
+  .replace_all(old="\"", new="\\\"")
+  .replace_all(old="\n", new="\\n")
+  .replace_all(old="\r", new="\\r")
+  .replace_all(old="\t", new="\\t")
+}
+
+///|
+fn json_str(s : String) -> String {
+  "\"" + json_escape(s) + "\""
+}
+
+///|
+fn json_bool(b : Bool) -> String {
+  if b {
+    "true"
+  } else {
+    "false"
+  }
+}
+
+///|
+fn exception_json(e : @model.ExceptionItem) -> String {
+  "{\"date\":" +
+  json_str(e.date) +
+  ",\"employee_id\":" +
+  json_str(e.employee_id) +
+  ",\"code\":" +
+  json_str(e.code) +
+  ",\"rule_id\":" +
+  json_str(e.rule_id) +
+  ",\"minutes\":" +
+  e.minutes.to_string() +
+  ",\"message\":" +
+  json_str(e.message) +
+  "}"
+}
+
+///|
+fn trace_json(t : @model.RuleTrace) -> String {
+  "{\"rule_id\":" +
+  json_str(t.rule_id) +
+  ",\"formula\":" +
+  json_str(t.formula) +
+  "}"
+}
+
+///|
+fn daily_json(d : @model.DailyResult) -> String {
+  let exs : Array[String] = []
+  for e in d.exceptions {
+    exs.push(exception_json(e))
+  }
+  let trs : Array[String] = []
+  for t in d.traces {
+    trs.push(trace_json(t))
+  }
+  "{\"date\":" +
+  json_str(d.date) +
+  ",\"employee_id\":" +
+  json_str(d.employee_id) +
+  ",\"name\":" +
+  json_str(d.name) +
+  ",\"day_kind\":" +
+  json_str(d.day_kind.label()) +
+  ",\"shift_id\":" +
+  json_str(d.shift_id) +
+  ",\"scheduled_minutes\":" +
+  d.scheduled_minutes.to_string() +
+  ",\"late_minutes\":" +
+  d.late_minutes.to_string() +
+  ",\"early_minutes\":" +
+  d.early_minutes.to_string() +
+  ",\"normal_minutes\":" +
+  d.normal_minutes.to_string() +
+  ",\"workday_ot_minutes\":" +
+  d.workday_ot_minutes.to_string() +
+  ",\"restday_ot_minutes\":" +
+  d.restday_ot_minutes.to_string() +
+  ",\"holiday_ot_minutes\":" +
+  d.holiday_ot_minutes.to_string() +
+  ",\"night_minutes\":" +
+  d.night_minutes.to_string() +
+  ",\"missing_punch\":" +
+  json_bool(d.missing_punch) +
+  ",\"overtime_unapproved_minutes\":" +
+  unapproved_minutes(d).to_string() +
+  ",\"exceptions\":[" +
+  exs.join(",") +
+  "],\"traces\":[" +
+  trs.join(",") +
+  "]}"
+}
+
+///|
+fn summary_json(s : @model.MonthlySummary) -> String {
+  "{\"employee_id\":" +
+  json_str(s.employee_id) +
+  ",\"name\":" +
+  json_str(s.name) +
+  ",\"days_recorded\":" +
+  s.days_recorded.to_string() +
+  ",\"scheduled_minutes\":" +
+  s.scheduled_minutes.to_string() +
+  ",\"normal_minutes\":" +
+  s.normal_minutes.to_string() +
+  ",\"late_minutes\":" +
+  s.late_minutes.to_string() +
+  ",\"early_minutes\":" +
+  s.early_minutes.to_string() +
+  ",\"workday_ot_minutes\":" +
+  s.workday_ot_minutes.to_string() +
+  ",\"restday_ot_minutes\":" +
+  s.restday_ot_minutes.to_string() +
+  ",\"holiday_ot_minutes\":" +
+  s.holiday_ot_minutes.to_string() +
+  ",\"night_minutes\":" +
+  s.night_minutes.to_string() +
+  ",\"missing_punch_days\":" +
+  s.missing_punch_days.to_string() +
+  ",\"exception_count\":" +
+  s.exception_count.to_string() +
+  "}"
+}
+
+///|
+/// Complete audit result as a single JSON document, for downstream systems.
+pub fn result_json(rules : @model.RuleSet, result : @compute.AuditResult) -> String {
+  let daily : Array[String] = []
+  for d in result.daily {
+    daily.push(daily_json(d))
+  }
+  let exceptions : Array[String] = []
+  for e in result.exceptions {
+    exceptions.push(exception_json(e))
+  }
+  let summaries : Array[String] = []
+  for s in result.summaries {
+    summaries.push(summary_json(s))
+  }
+  let lines : Array[String] = [
+    "{",
+    "  \"tool\": \"timesheet-audit\",",
+    "  \"rule_set\": " + json_str(rules.name) + ",",
+    "  \"daily\": [",
+    "    " + daily.join(",\n    "),
+    "  ],",
+    "  \"exceptions\": [",
+    "    " + exceptions.join(",\n    "),
+    "  ],",
+    "  \"summaries\": [",
+    "    " + summaries.join(",\n    "),
+    "  ]",
+    "}",
+  ]
+  join_lines(lines)
+}
