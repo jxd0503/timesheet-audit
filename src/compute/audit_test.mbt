@@ -208,3 +208,41 @@ test "monthly summary aggregates daily results" {
   assert_eq(r.summaries[0].normal_minutes, 960)
   assert_eq(r.summaries[0].scheduled_minutes, 960)
 }
+
+///|
+test "two different shifts on the same date produce two rows" {
+  let punches = [
+    punch("E1", "2026-12-28", "08:30", @model.In, 2),
+    punch("E1", "2026-12-28", "17:30", @model.Out, 3),
+    punch("E1", "2026-12-28", "22:00", @model.In, 4),
+    punch("E1", "2026-12-29", "06:00", @model.Out, 5),
+  ]
+  let r = @compute.audit(test_rules(), punches, [])
+  assert_eq(r.daily.length(), 2)
+  assert_eq(r.daily[0].shift_id, "day")
+  assert_eq(r.daily[0].normal_minutes, 480)
+  assert_eq(r.daily[0].night_minutes, 0)
+  assert_eq(r.daily[1].shift_id, "night")
+  assert_eq(r.daily[1].date, "2026-12-28")
+  assert_eq(r.daily[1].normal_minutes, 420)
+  assert_eq(r.daily[1].night_minutes, 420)
+  assert_eq(r.summaries[0].days_recorded, 2)
+  assert_eq(r.summaries[0].normal_minutes, 900)
+}
+
+///|
+test "dated leave applies only to the earliest shift of a multi-shift day" {
+  let punches = [
+    punch("E1", "2026-12-28", "08:30", @model.In, 2),
+    punch("E1", "2026-12-28", "17:30", @model.Out, 3),
+    punch("E1", "2026-12-28", "22:00", @model.In, 4),
+    punch("E1", "2026-12-29", "06:00", @model.Out, 5),
+  ]
+  let r = @compute.audit(test_rules(), punches, [
+    adjust("E1", "2026-12-28", @model.Leave, 60),
+  ])
+  assert_eq(r.daily[0].scheduled_minutes, 420)
+  assert_eq(r.daily[1].scheduled_minutes, 420)
+  assert_eq(r.daily[0].normal_minutes, 420)
+  assert_eq(r.daily[1].normal_minutes, 420)
+}

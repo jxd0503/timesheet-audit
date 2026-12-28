@@ -42,18 +42,13 @@ fn floor_to(value : Int32, unit : Int32) -> Int32 {
   }
 }
 
-///|
-fn abs_int(value : Int32) -> Int32 {
-  if value < 0 {
-    -value
-  } else {
-    value
-  }
-}
 
 ///|
-/// Pick the shift template whose scheduled start is closest to the segment's
+/// Pick the shift template whose scheduled window is closest to the segment's
 /// start (allowing the shift to start on the previous day for night shifts).
+/// Distance is measured to the window [start, end], so a segment that starts
+/// shortly after a day shift ends is treated as overtime of that day shift
+/// rather than as an early arrival for the night shift.
 /// Returns (shift date index, shift index in rules.shifts).
 fn locate_shift(rules : @model.RuleSet, start_abs : Int32) -> (Int32, Int32) {
   let base_day = start_abs / 1440
@@ -63,10 +58,18 @@ fn locate_shift(rules : @model.RuleSet, start_abs : Int32) -> (Int32, Int32) {
   let deltas = [0, -1, 1]
   for si = 0; si < rules.shifts.length(); si = si + 1 {
     let shift = rules.shifts[si]
+    let span = shift.end_min - shift.start_min
     for delta in deltas {
       let candidate_day = base_day + delta
       let candidate_start = candidate_day * 1440 + shift.start_min
-      let dist = abs_int(start_abs - candidate_start)
+      let candidate_end = candidate_start + span
+      let dist = if start_abs < candidate_start {
+        candidate_start - start_abs
+      } else if start_abs >= candidate_end {
+        start_abs - candidate_end
+      } else {
+        0
+      }
       if dist < best_dist {
         best_dist = dist
         best_day = candidate_day
@@ -165,14 +168,15 @@ pub fn audit(
   for e in paired.exceptions {
     exceptions.push(e)
   }
-  // 3. Group segments by (employee, shift date).
+  // 3. Group segments by (employee, shift date, shift template). Two different
+  // shift templates on the same calendar day are audited as separate rows.
   let keys : Array[DayKey] = []
   let key_map : Map[String, Int32] = Map([])
   // segments per key, stored as arrays of indices into paired.segments
   let grouped : Array[Array[@pair.Segment]] = []
   for seg in paired.segments {
     let (date_index, shift_index) = locate_shift(rules, seg.start_abs)
-    let map_key = "\{seg.employee_id}|\{date_index}"
+    let map_key = "\{seg.employee_id}|\{date_index}|\{shift_index}"
     match key_map.get(map_key) {
       Some(idx) => grouped[idx].push(seg)
       None => {
@@ -202,6 +206,16 @@ pub fn audit(
       -1
     } else if ka.employee_id > kb.employee_id {
       1
+    } else if rules.shifts[ka.shift_index].start_min <
+      rules.shifts[kb.shift_index].start_min {
+      -1
+    } else if rules.shifts[ka.shift_index].start_min >
+      rules.shifts[kb.shift_index].start_min {
+      1
+    } else if ka.shift_index < kb.shift_index {
+      -1
+    } else if ka.shift_index > kb.shift_index {
+      1
     } else {
       0
     }
@@ -217,15 +231,28 @@ pub fn audit(
     let scheduled_full = shift_span - shift.break_minutes
     let scheduled_start = key.date_index * 1440 + shift.start_min
     let scheduled_end = scheduled_start + shift_span
+    // Leave and approved-overtime vouchers are dated, not tied to a shift
+    // template. When one employee works several shifts on the same date, the
+    // vouchers apply to the earliest shift of that date only, so a 4-hour
+    // leave or a 4-hour approval is never counted twice.
+    let mut owns_day_adjustments = true
+    for k in keys {
+      if k.employee_id == key.employee_id && k.date_index == key.date_index &&
+        rules.shifts[k.shift_index].start_min < shift.start_min {
+        owns_day_adjustments = false
+      }
+    }
     // Adjustments for this employee and shift date.
     let mut leave_minutes = 0
     let mut approved_ot = 0
-    for adj in adjustments {
-      if adj.employee_id == key.employee_id && adj.date == date {
-        match adj.kind {
-          @model.Leave => leave_minutes = leave_minutes + adj.minutes
-          @model.OtApproved => approved_ot = approved_ot + adj.minutes
-          _ => ()
+    if owns_day_adjustments {
+      for adj in adjustments {
+        if adj.employee_id == key.employee_id && adj.date == date {
+          match adj.kind {
+            @model.Leave => leave_minutes = leave_minutes + adj.minutes
+            @model.OtApproved => approved_ot = approved_ot + adj.minutes
+            _ => ()
+          }
         }
       }
     }
