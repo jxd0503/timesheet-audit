@@ -61,7 +61,7 @@ python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 
 ## 浏览器试算 Demo
 
-在线版：<https://jxd0503.github.io/timesheet-audit/demo/>
+在线版：<https://jxd0503.github.io/timesheet-audit/>
 
 不需要装 MoonBit，也不用起后端：页面里选一个内置场景（基础白班 / 跨午夜夜班 / 休息日加班 / 异常与补卡），或者直接改 `punches.csv`、`adjustments.csv`、`rules.json`，点「开始核算」就能看到日结果、异常、月汇总和规则轨迹。核算由 MoonBit 编译到浏览器端的 `cmd/webdemo` 完成，与 `--format json` 使用同一套库代码。
 

@@ -58,7 +58,7 @@ With `--format json` the four files are replaced by a single `result.json`. Its 
 
 ## Browser demo
 
-Live: <https://jxd0503.github.io/timesheet-audit/demo/>
+Live: <https://jxd0503.github.io/timesheet-audit/>
 
 A static single-page demo compiled from the same MoonBit library (`cmd/webdemo`). Pick a built-in scenario (basic day shift / night shift across midnight / rest-day overtime with approval / exceptions and adjustments), edit the CSV and JSON inputs, and run the audit entirely in the browser.
 

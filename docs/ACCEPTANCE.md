@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/jxd0503/timesheet-audit>
 - 版本：`v0.2.0`（mooncakes：<https://mooncakes.io/docs/jxd0503/timesheet-audit@0.2.0>）
-- 浏览器试算 Demo：<https://jxd0503.github.io/timesheet-audit/demo/>（源码在 `demo/`，由 `scripts/build_demo.py` 生成）
+- 浏览器试算 Demo：<https://jxd0503.github.io/timesheet-audit/>（源码在 `demo/`，由 `scripts/build_demo.py` 生成）
 - 核对日期：2026-12-28
 
 ## 一、阶段三验收要求（9 条）
