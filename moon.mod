@@ -7,7 +7,7 @@ version = "0.1.0"
 
 readme = "README.md"
 
-repository = ""
+repository = "https://github.com/jxd0503/timesheet-audit"
 
 license = "Apache-2.0"
 
