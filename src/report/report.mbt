@@ -163,7 +163,8 @@ pub fn audit_markdown(
 ///|
 /// Escape a string for use as a JSON string literal.
 pub fn json_escape(s : String) -> String {
-  s.replace_all(old="\\", new="\\\\")
+  s
+  .replace_all(old="\\", new="\\\\")
   .replace_all(old="\"", new="\\\"")
   .replace_all(old="\n", new="\\n")
   .replace_all(old="\r", new="\\r")
@@ -290,7 +291,10 @@ fn summary_json(s : @model.MonthlySummary) -> String {
 
 ///|
 /// Complete audit result as a single JSON document, for downstream systems.
-pub fn result_json(rules : @model.RuleSet, result : @compute.AuditResult) -> String {
+pub fn result_json(
+  rules : @model.RuleSet,
+  result : @compute.AuditResult,
+) -> String {
   let daily : Array[String] = []
   for d in result.daily {
     daily.push(daily_json(d))

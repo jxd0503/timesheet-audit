@@ -42,7 +42,6 @@ fn floor_to(value : Int32, unit : Int32) -> Int32 {
   }
 }
 
-
 ///|
 /// Pick the shift template whose scheduled window is closest to the segment's
 /// start (allowing the shift to start on the previous day for night shifts).
@@ -229,8 +228,7 @@ pub fn audit(
     match earliest_shift.get(dk) {
       None => earliest_shift.set(dk, k.shift_index)
       Some(cur) =>
-        if rules.shifts[k.shift_index].start_min <
-          rules.shifts[cur].start_min {
+        if rules.shifts[k.shift_index].start_min < rules.shifts[cur].start_min {
           earliest_shift.set(dk, k.shift_index)
         } else if rules.shifts[k.shift_index].start_min ==
           rules.shifts[cur].start_min &&
