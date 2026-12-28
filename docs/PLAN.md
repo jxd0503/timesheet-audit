@@ -74,7 +74,7 @@
 |---|---|
 | MoonBit 为主 | 全部源码纯 MoonBit，无外部求解器、无 FFI |
 | 公开仓库 + 连续提交 | GitHub 公开仓库，小步 commit + Issues 记录设计决定 |
-| README + 可运行示例 + 测试 | README 一键命令跑通 basic/restday_ot；`moon test` 29 项全绿 |
+| README + 可运行示例 + 测试 | README 一键命令跑通 basic/restday_ot；`moon test` 32 项全绿 |
 | 实质性新增 | 全新项目，非移植 |
 | 开源合规 | Apache-2.0 + PROVENANCE.md |
 | 可解释 | 每条结果带规则编号与代入算式（audit.md） |

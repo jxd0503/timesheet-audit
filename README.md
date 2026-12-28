@@ -43,6 +43,7 @@ moon run cmd/main -- compute \
 
 # 全部 4 个场景与黄金输出比对
 bash scripts/check_golden.sh
+python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 ```
 
 输出文件（写入 `--out` 目录）：
@@ -155,7 +156,7 @@ src/compute/   班次归属、日类型判定、工时/加班/夜班/异常、�
 src/report/    daily.csv / exceptions.csv / summary.csv / audit.md
 cmd/main/      CLI：tsa compute
 testdata/      4 个场景及 expected/ 黄金输出
-scripts/       check_golden.sh 黄金比对
+scripts/       check_golden.sh 黄金比对、bench.py 性能基准
 docs/          方案与规则说明
 ```
 
@@ -172,6 +173,7 @@ moon check --deny-warn
 moon test
 moon test --target wasm-gc   # 库包跨后端编译验证
 bash scripts/check_golden.sh
+python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 ```
 
 ## 许可证

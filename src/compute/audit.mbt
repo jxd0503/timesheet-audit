@@ -221,6 +221,31 @@ pub fn audit(
     }
   })
   let daily : Array[@model.DailyResult] = []
+  // Index the earliest shift template per (employee, shift date) and the days
+  // that have an open missing-punch exception, so the daily loop stays linear.
+  let earliest_shift : Map[String, Int32] = Map([])
+  for k in keys {
+    let dk = "\{k.employee_id}|\{k.date_index}"
+    match earliest_shift.get(dk) {
+      None => earliest_shift.set(dk, k.shift_index)
+      Some(cur) =>
+        if rules.shifts[k.shift_index].start_min <
+          rules.shifts[cur].start_min {
+          earliest_shift.set(dk, k.shift_index)
+        } else if rules.shifts[k.shift_index].start_min ==
+          rules.shifts[cur].start_min &&
+          k.shift_index < cur {
+          earliest_shift.set(dk, k.shift_index)
+        }
+    }
+  }
+  let missing_days : Map[String, Bool] = Map([])
+  for pe in paired.exceptions {
+    if pe.code == "MISSING_OUT" || pe.code == "ORPHAN_OUT" {
+      // pe.date is the exact punch date, same basis as the daily result date.
+      missing_days.set("\{pe.employee_id}|\{pe.date}", true)
+    }
+  }
   for oi = 0; oi < order.length(); oi = oi + 1 {
     let idx = order[oi]
     let key = keys[idx]
@@ -235,12 +260,10 @@ pub fn audit(
     // template. When one employee works several shifts on the same date, the
     // vouchers apply to the earliest shift of that date only, so a 4-hour
     // leave or a 4-hour approval is never counted twice.
-    let mut owns_day_adjustments = true
-    for k in keys {
-      if k.employee_id == key.employee_id && k.date_index == key.date_index &&
-        rules.shifts[k.shift_index].start_min < shift.start_min {
-        owns_day_adjustments = false
-      }
+    let day_key = "\{key.employee_id}|\{key.date_index}"
+    let owns_day_adjustments = match earliest_shift.get(day_key) {
+      Some(si) => si == key.shift_index
+      None => true
     }
     // Adjustments for this employee and shift date.
     let mut leave_minutes = 0
@@ -447,14 +470,7 @@ pub fn audit(
       )
     }
     // Missing punch flag comes from the pairing stage for the same employee/date.
-    let mut missing_punch = false
-    for pe in paired.exceptions {
-      if pe.employee_id == key.employee_id &&
-        (pe.code == "MISSING_OUT" || pe.code == "ORPHAN_OUT") &&
-        pe.date == date {
-        missing_punch = true
-      }
-    }
+    let missing_punch = missing_days.contains("\{key.employee_id}|\{date}")
     for e in day_exceptions {
       exceptions.push(e)
     }
