@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>timesheet-audit · MoonBit 工时核算试算</title>
+<style>
+  :root {
+    --bg: #f5f4ef;
+    --panel: #ffffff;
+    --ink: #1c1b18;
+    --muted: #6d6a62;
+    --line: #e4e1d7;
+    --accent: #d97706;
+    --accent-dark: #b45309;
+    --accent-soft: #fef3c7;
+    --green: #15803d;
+    --green-soft: #dcfce7;
+    --red: #b91c1c;
+    --red-soft: #fee2e2;
+    --blue: #1d4ed8;
+    --blue-soft: #dbeafe;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent-dark); }
+  .topbar {
+    background: #1c1b18;
+    color: #f5f4ef;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .01em; }
+  .brand-mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #1c1b18; font-weight: 800; font-size: 13px;
+    display: grid; place-items: center;
+  }
+  .brand small { color: #b5b1a5; font-weight: 400; margin-left: 2px; }
+  .topbar nav { display: flex; gap: 16px; align-items: center; font-size: 13px; }
+  .topbar nav a { color: #e7e3d7; text-decoration: none; border-bottom: 1px dashed #6d6a62; }
+  .topbar nav a:hover { color: #fbbf24; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 26px 24px 48px; }
+  .hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; }
+  .hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.01em; }
+  .hero p { margin: 0; color: var(--muted); max-width: 760px; }
+  .hero-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; padding: 3px 9px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+  }
+  .tag b { color: var(--ink); font-weight: 600; }
+  .tag.on { background: var(--accent-soft); border-color: #f5d48a; color: var(--accent-dark); }
+  .workspace { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(28,27,24,.04), 0 10px 28px rgba(28,27,24,.04);
+  }
+  .panel-head {
+    padding: 14px 16px 12px; border-bottom: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .panel-title { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .step {
+    width: 20px; height: 20px; border-radius: 50%; background: #1c1b18; color: #fff;
+    font-size: 11px; display: grid; place-items: center; font-weight: 700;
+  }
+  .panel-body { padding: 14px 16px 16px; }
+  .scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .scenario-btn {
+    border: 1px solid var(--line); background: #faf9f5; color: var(--ink);
+    padding: 6px 11px; border-radius: 8px; cursor: pointer; font-size: 13px; font-family: inherit;
+    transition: all .12s ease;
+  }
+  .scenario-btn:hover { border-color: #c9c4b5; background: #fff; }
+  .scenario-btn.active { background: var(--accent-soft); border-color: #e8b85b; color: var(--accent-dark); font-weight: 600; }
+  .scenario-desc { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; min-height: 20px; }
+  .field { margin-bottom: 11px; }
+  .field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .field label { font-weight: 600; font-size: 12.5px; }
+  .field .hint { font-size: 11.5px; color: var(--muted); }
+  textarea {
+    width: 100%; min-height: 116px; resize: vertical;
+    font-family: var(--mono); font-size: 12px; line-height: 1.5;
+    padding: 9px 10px; border-radius: 8px; border: 1px solid #d9d5c9;
+    background: #fbfaf7; color: #26231d; outline: none;
+  }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(217,119,6,.13); background: #fff; }
+  textarea#rules { min-height: 150px; }
+  .actions { display: flex; gap: 9px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+  .btn {
+    font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    border-radius: 9px; padding: 9px 18px; border: 1px solid transparent; transition: all .12s ease;
+  }
+  .btn-primary { background: #1c1b18; color: #fff; }
+  .btn-primary:hover { background: #33302a; }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-ghost { background: #fff; border-color: var(--line); color: var(--ink); }
+  .btn-ghost:hover { border-color: #c9c4b5; }
+  .status { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .status.ok { color: var(--green); }
+  .status.err { color: var(--red); }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 16px 0; }
+  .metric { background: #faf9f5; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .metric .num { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .metric .lbl { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .metric.warn .num { color: var(--red); }
+  .tabs { display: flex; gap: 2px; padding: 12px 16px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tab {
+    border: none; background: transparent; font-family: inherit; font-size: 13px;
+    padding: 8px 12px 10px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent;
+    margin-bottom: -1px; font-weight: 500;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--ink); font-weight: 650; border-bottom-color: var(--accent); }
+  .tab .count { font-size: 11px; background: #ece9df; border-radius: 999px; padding: 1px 6px; margin-left: 4px; color: #55524a; }
+  .output-body { padding: 14px 16px 18px; min-height: 420px; }
+  .error-box {
+    background: var(--red-soft); border: 1px solid #fca5a5; color: #7f1d1d;
+    padding: 12px 14px; border-radius: 10px; font-size: 13px;
+  }
+  .error-box b { display: block; margin-bottom: 3px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; padding: 8px 10px; background: #faf9f5; color: #57534a;
+    font-weight: 600; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0;
+  }
+  td { padding: 8px 10px; border-bottom: 1px solid #f0ede4; vertical-align: top; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #fcfbf7; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .zero { color: #b8b3a6; }
+  .pos { color: var(--accent-dark); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .badge-workday { background: #eef2f6; color: #43536a; }
+  .badge-restday { background: var(--accent-soft); color: var(--accent-dark); }
+  .badge-holiday { background: #fce7f3; color: #9d174d; }
+  .badge-exc { background: var(--red-soft); color: var(--red); }
+  .badge-ok { background: var(--green-soft); color: var(--green); }
+  .badge-info { background: var(--blue-soft); color: var(--blue); }
+  .empty { padding: 36px 12px; text-align: center; color: var(--muted); }
+  pre.audit {
+    margin: 0; padding: 14px; background: #1c1b18; color: #eae6da; border-radius: 10px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.6;
+    overflow: auto; max-height: 560px; white-space: pre;
+  }
+  .note { font-size: 12px; color: var(--muted); margin: 12px 2px 0; }
+  footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 36px; color: var(--muted); font-size: 12px; }
+  footer code { font-family: var(--mono); background: #eae7dc; padding: 1px 5px; border-radius: 4px; color: #4a463d; }
+  @media (max-width: 1020px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 18px 14px 36px; }
+    .hero h1 { font-size: 21px; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    textarea { font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">TS</span>
+    <span>timesheet-audit <small>· MoonBit 工时核算引擎</small></span>
+  </div>
+  <nav>
+    <span class="tag on">浏览器端试算</span>
+    <a href="https://github.com/jxd0503/timesheet-audit" target="_blank" rel="noopener">GitHub 仓库</a>
+    <a href="https://mooncakes.io/docs/jxd0503/timesheet-audit@0.2.0" target="_blank" rel="noopener">mooncakes</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>贴进考勤数据，当场跑出工时账本</h1>
+      <p>核算逻辑由 MoonBit 编写并编译到浏览器里执行，数据不出本机。选一个内置场景，或者直接改下面的 CSV / JSON，再点「开始核算」。</p>
+    </div>
+    <div class="hero-tags">
+      <span class="tag"><b>tick</b> 打卡流水</span>
+      <span class="tag"><b>adjustments</b> 审批凭证（可选）</span>
+      <span class="tag"><b>rules.json</b> 可追溯规则</span>
+    </div>
+  </section>
+
+  <section class="workspace">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title"><span class="step">1</span>输入数据</div>
+        <div class="hero-tags"><span class="tag">仅在本机浏览器计算</span></div>
+      </div>
+      <div class="panel-body">
+        <div class="scenarios" id="scenarios"></div>
+        <p class="scenario-desc" id="scenarioDesc"></p>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="punches">punches.csv</label>
+            <span class="hint">打卡流水：employee_id,name,timestamp,type,device（type 为 in / out）</span>
+          </div>
+          <textarea id="punches" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="adjust">adjustments.csv</label>
+            <span class="hint">审批 / 补卡 / 请假凭证，可留空</span>
+          </div>
+          <textarea id="adjust" spellcheck="false" autocomplete="off" style="min-height:84px"></textarea>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="rules">rules.json</label>
+            <span class="hint">班次、宽限、加班与假期规则</span>
+          </div>
+          <textarea id="rules" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="runBtn" type="button">开始核算</button>
+          <button class="btn btn-ghost" id="resetBtn" type="button">重置当前场景</button>
+          <span class="status" id="status">准备就绪</span>
+        </div>
+        <p class="note">提示：在任意输入框按 Ctrl / Cmd + Enter 也可以直接运行。</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title"><span class="step">2</span>核算结果</div>
+        <span class="tag">引擎：<b>MoonBit · cmd/webdemo</b></span>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="num" id="mDaily">—</div><div class="lbl">日结果（条）</div></div>
+        <div class="metric" id="mExcWrap"><div class="num" id="mExc">—</div><div class="lbl">异常（条）</div></div>
+        <div class="metric"><div class="num" id="mEmp">—</div><div class="lbl">员工（人）</div></div>
+        <div class="metric"><div class="num" id="mMs">—</div><div class="lbl">本次计算耗时（ms）</div></div>
+      </div>
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="daily" type="button">日结果 <span class="count" id="cDaily">0</span></button>
+        <button class="tab" data-tab="exceptions" type="button">异常 <span class="count" id="cExc">0</span></button>
+        <button class="tab" data-tab="summary" type="button">月汇总 <span class="count" id="cEmp">0</span></button>
+        <button class="tab" data-tab="audit" type="button">规则轨迹</button>
+      </div>
+      <div class="output-body" id="output">
+        <div class="empty">点击「开始核算」查看结果</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  示例数据来自仓库 <code>testdata/</code>；结果由 <code>run_json</code> / <code>run_audit_md</code> 两个 MoonBit 导出函数生成，与 CLI 的 <code>--format json</code> 输出一致。
+</footer>
+
+<script src="scenarios.js"></script>
+<script src="timesheet_audit_demo.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var scenarios = window.DEMO_SCENARIOS || {};
+  var api = window.TimesheetAudit || null;
+  var state = { key: null, tab: 'daily', result: null, audit: '', ms: 0, error: null };
+
+  var el = {
+    scenarios: document.getElementById('scenarios'),
+    desc: document.getElementById('scenarioDesc'),
+    punches: document.getElementById('punches'),
+    adjust: document.getElementById('adjust'),
+    rules: document.getElementById('rules'),
+    runBtn: document.getElementById('runBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+    status: document.getElementById('status'),
+    output: document.getElementById('output'),
+    tabs: document.getElementById('tabs'),
+    mDaily: document.getElementById('mDaily'),
+    mExc: document.getElementById('mExc'),
+    mExcWrap: document.getElementById('mExcWrap'),
+    mEmp: document.getElementById('mEmp'),
+    mMs: document.getElementById('mMs'),
+    cDaily: document.getElementById('cDaily'),
+    cExc: document.getElementById('cExc'),
+    cEmp: document.getElementById('cEmp')
+  };
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function mins(v, opts) {
+    var n = Number(v) || 0;
+    if (!n) {
+      if (opts && opts.dash) return '<span class="zero">—</span>';
+      return '<span class="zero">0</span>';
+    }
+    var cls = opts && opts.accent ? 'pos' : '';
+    return '<span class="' + cls + '">' + n + '</span>';
+  }
+
+  function dayKindLabel(k) {
+    if (k === 'workday') return '<span class="badge badge-workday">工作日</span>';
+    if (k === 'restday') return '<span class="badge badge-restday">休息日</span>';
+    if (k === 'holiday') return '<span class="badge badge-holiday">节假日</span>';
+    return esc(k);
+  }
+
+  function renderScenarios() {
+    var keys = Object.keys(scenarios);
+    el.scenarios.innerHTML = '';
+    keys.forEach(function (k) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'scenario-btn' + (k === state.key ? ' active' : '');
+      b.textContent = scenarios[k].label;
+      b.addEventListener('click', function () { loadScenario(k); run(); });
+      el.scenarios.appendChild(b);
+    });
+  }
+
+  function loadScenario(key) {
+    if (!scenarios[key]) return;
+    state.key = key;
+    el.punches.value = scenarios[key].punches || '';
+    el.adjust.value = scenarios[key].adjust || '';
+    el.rules.value = scenarios[key].rules || '';
+    el.desc.textContent = scenarios[key].desc || '';
+    renderScenarios();
+  }
+
+  function setStatus(text, kind) {
+    el.status.textContent = text;
+    el.status.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function setMetrics(data) {
+    if (!data) {
+      el.mDaily.textContent = '—'; el.mExc.textContent = '—'; el.mEmp.textContent = '—'; el.mMs.textContent = '—';
+      el.cDaily.textContent = '0'; el.cExc.textContent = '0'; el.cEmp.textContent = '0';
+      el.mExcWrap.className = 'metric';
+      return;
+    }
+    var d = data.daily.length, x = data.exceptions.length, e = data.summaries.length;
+    el.mDaily.textContent = d; el.mExc.textContent = x; el.mEmp.textContent = e; el.mMs.textContent = state.ms;
+    el.cDaily.textContent = d; el.cExc.textContent = x; el.cEmp.textContent = e;
+    el.mExcWrap.className = 'metric' + (x > 0 ? ' warn' : '');
+  }
+
+  function renderDaily(data) {
+    if (!data.daily.length) return '<div class="empty">没有日结果</div>';
+    var h = '<div class="table-wrap"><table><thead><tr>' +
+      '<th>日期</th><th>员工</th><th>出勤类型</th><th>班次</th>' +
+      '<th class="num">应出勤</th><th class="num">正常</th><th class="num">平日加班</th><th class="num">休息日加班</th><th class="num">节假日加班</th>' +
+      '<th class="num">夜班</th><th class="num">迟到</th><th class="num">早退</th><th class="num">未审批加班</th><th>异常</th></tr></thead><tbody>';
+    data.daily.forEach(function (r) {
+      var exc = (r.exceptions && r.exceptions.length)
+        ? r.exceptions.map(function (c) { return '<span class="badge badge-exc">' + esc(c) + '</span>'; }).join(' ')
+        : '<span class="badge badge-ok">无</span>';
+      if (r.missing_punch) exc = '<span class="badge badge-exc">缺卡</span> ' + exc;
+      h += '<tr>' +
+        '<td>' + esc(r.date) + '</td>' +
+        '<td><b>' + esc(r.employee_id) + '</b> ' + esc(r.name) + '</td>' +
+        '<td>' + dayKindLabel(r.day_kind) + '</td>' +
+        '<td>' + esc(r.shift_id) + '</td>' +
+        '<td class="num">' + mins(r.scheduled_minutes, { dash: false }) + '</td>' +
+        '<td class="num">' + mins(r.normal_minutes) + '</td>' +
+        '<td class="num">' + mins(r.workday_ot_minutes, { accent: true }) + '</td>' +
+        '<td class="num">' + mins(r.restday_ot_minutes, { accent: true }) + '</td>' +
+        '<td class="num">' + mins(r.holiday_ot_minutes, { accent: true }) + '</td>' +
+        '<td class="num">' + mins(r.night_minutes) + '</td>' +
+        '<td class="num">' + mins(r.late_minutes) + '</td>' +
+        '<td class="num">' + mins(r.early_minutes) + '</td>' +
+        '<td class="num">' + mins(r.overtime_unapproved_minutes, { accent: true }) + '</td>' +
+        '<td>' + exc + '</td>' +
+      '</tr>';
+    });
+    h += '</tbody></table></div><p class="note">单位：分钟。表格列较多时可左右滑动；所有数字都直接来自 MoonBit 返回的 JSON，页面不做二次计算。</p>';
+    return h;
+  }
+
+  function renderExceptions(data) {
+    if (!data.exceptions.length) return '<div class="empty">这个场景没有触发异常</div>';
+    var h = '<div class="table-wrap"><table><thead><tr>' +
+      '<th>日期</th><th>员工</th><th>异常代码</th><th>规则 ID</th><th class="num">涉及分钟</th><th>说明</th></tr></thead><tbody>';
+    data.exceptions.forEach(function (r) {
+      h += '<tr>' +
+        '<td>' + esc(r.date) + '</td>' +
+        '<td>' + esc(r.employee_id) + '</td>' +
+        '<td><span class="badge badge-exc">' + esc(r.code) + '</span></td>' +
+        '<td><span class="badge badge-info">' + esc(r.rule_id) + '</span></td>' +
+        '<td class="num">' + esc(r.minutes) + '</td>' +
+        '<td style="white-space:normal">' + esc(r.message) + '</td>' +
+      '</tr>';
+    });
+    h += '</tbody></table></div>';
+    return h;
+  }
+
+  function renderSummary(data) {
+    if (!data.summaries.length) return '<div class="empty">没有月汇总</div>';
+    var h = '<div class="table-wrap"><table><thead><tr>' +
+      '<th>员工</th><th class="num">记录天数</th><th class="num">应出勤</th><th class="num">正常</th>' +
+      '<th class="num">迟到</th><th class="num">早退</th><th class="num">平日加班</th><th class="num">休息日加班</th><th class="num">节假日加班</th>' +
+      '<th class="num">夜班</th><th class="num">缺卡天数</th><th class="num">异常数</th></tr></thead><tbody>';
+    data.summaries.forEach(function (r) {
+      h += '<tr>' +
+        '<td><b>' + esc(r.employee_id) + '</b> ' + esc(r.name) + '</td>' +
+        '<td class="num">' + esc(r.days_recorded) + '</td>' +
+        '<td class="num">' + mins(r.scheduled_minutes) + '</td>' +
+        '<td class="num">' + mins(r.normal_minutes) + '</td>' +
+        '<td class="num">' + mins(r.late_minutes) + '</td>' +
+        '<td class="num">' + mins(r.early_minutes) + '</td>' +
+        '<td class="num">' + mins(r.workday_ot_minutes, { accent: true }) + '</td>' +
+        '<td class="num">' + mins(r.restday_ot_minutes, { accent: true }) + '</td>' +
+        '<td class="num">' + mins(r.holiday_ot_minutes, { accent: true }) + '</td>' +
+        '<td class="num">' + mins(r.night_minutes) + '</td>' +
+        '<td class="num">' + esc(r.missing_punch_days) + '</td>' +
+        '<td class="num">' + (r.exception_count ? '<span class="pos">' + esc(r.exception_count) + '</span>' : '<span class="zero">0</span>') + '</td>' +
+      '</tr>';
+    });
+    h += '</tbody></table></div><p class="note">按员工汇总当月所有日结果，单位：分钟。</p>';
+    return h;
+  }
+
+  function renderAudit() {
+    if (!state.audit) return '<div class="empty">没有可显示的轨迹</div>';
+    return '<pre class="audit">' + esc(state.audit) + '</pre>';
+  }
+
+  function renderOutput() {
+    if (state.error) {
+      el.output.innerHTML = '<div class="error-box"><b>核算没有通过</b>' + esc(state.error) + '</div>';
+      return;
+    }
+    if (!state.result) {
+      el.output.innerHTML = '<div class="empty">点击「开始核算」查看结果</div>';
+      return;
+    }
+    var html = '';
+    if (state.tab === 'daily') html = renderDaily(state.result);
+    else if (state.tab === 'exceptions') html = renderExceptions(state.result);
+    else if (state.tab === 'summary') html = renderSummary(state.result);
+    else html = renderAudit();
+    el.output.innerHTML = html;
+  }
+
+  function run() {
+    if (!api || typeof api.run_json !== 'function') {
+      setStatus('引擎脚本没有加载成功', 'err');
+      el.output.innerHTML = '<div class="error-box"><b>引擎脚本没有加载成功</b>请确认 index.html、timesheet_audit_demo.js、scenarios.js 在同一个目录，或者重新运行 python scripts/build_demo.py。</div>';
+      return;
+    }
+    setStatus('正在核算…', '');
+    var t0 = performance.now();
+    var raw = api.run_json(el.punches.value, el.rules.value, el.adjust.value);
+    var audit = api.run_audit_md(el.punches.value, el.rules.value, el.adjust.value);
+    state.ms = Math.max(0, Math.round(performance.now() - t0));
+    state.audit = '';
+    state.error = null;
+    state.result = null;
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.error === 'string') {
+        state.error = parsed.error;
+      } else {
+        state.result = parsed;
+        state.audit = audit;
+      }
+    } catch (e) {
+      state.error = '返回内容不是合法 JSON：' + e.message;
+    }
+    if (state.error) {
+      setMetrics(null);
+      setStatus('核算失败', 'err');
+    } else {
+      setMetrics(state.result);
+      setStatus('核算完成，共 ' + state.result.daily.length + ' 条日结果', 'ok');
+    }
+    renderOutput();
+  }
+
+  function switchTab(name) {
+    state.tab = name;
+    Array.prototype.forEach.call(el.tabs.querySelectorAll('.tab'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    renderOutput();
+  }
+
+  el.tabs.addEventListener('click', function (e) {
+    var btn = e.target.closest('.tab');
+    if (btn) switchTab(btn.getAttribute('data-tab'));
+  });
+  el.runBtn.addEventListener('click', run);
+  el.resetBtn.addEventListener('click', function () {
+    if (state.key) { loadScenario(state.key); run(); }
+  });
+  [el.punches, el.adjust, el.rules].forEach(function (t) {
+    t.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+    });
+  });
+
+  renderScenarios();
+  var first = Object.keys(scenarios)[0];
+  if (first) loadScenario(first);
+  run();
+})();
+</script>
+</body>
+</html>

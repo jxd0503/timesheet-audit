@@ -9,6 +9,8 @@
 - `--format json` on the CLI writes a single `result.json` (daily rows with nested exceptions and traces, top-level exceptions and monthly summaries).
 - `scripts/bench.py`: deterministic synthetic benchmark (500 employees x 31 days) with measured results in `docs/BENCH.md`.
 - `README.en.md`: English documentation.
+- Static browser demo (`cmd/webdemo/`, `demo/`, `scripts/build_demo.py`): runs the same MoonBit library in the browser with four built-in scenarios and editable CSV/JSON inputs.
+- `docs/ACCEPTANCE.md`: one-page acceptance checklist mapped to the hackathon requirements.
 
 ### Changed
 

@@ -59,6 +59,19 @@ python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 
 加 `--format json` 时不再写上面四个文件，只写一个 `result.json`：顶层是 `tool`、`rule_set`、`daily`、`exceptions`、`summaries`；每条 `daily` 里嵌套当天的 `exceptions` 和 `traces`（规则编号 + 算式），字段与 CSV 一一对应。
 
+## 浏览器试算 Demo
+
+在线版：<https://jxd0503.github.io/timesheet-audit/demo/>
+
+不需要装 MoonBit，也不用起后端：页面里选一个内置场景（基础白班 / 跨午夜夜班 / 休息日加班 / 异常与补卡），或者直接改 `punches.csv`、`adjustments.csv`、`rules.json`，点「开始核算」就能看到日结果、异常、月汇总和规则轨迹。核算由 MoonBit 编译到浏览器端的 `cmd/webdemo` 完成，与 `--format json` 使用同一套库代码。
+
+本地打开方式：
+
+```bash
+python scripts/build_demo.py   # 编译 cmd/webdemo 并生成 demo/ 下的静态脚本
+# 然后用浏览器打开 demo/index.html
+```
+
 ## 输入格式
 
 ### `punches.csv`
@@ -157,9 +170,11 @@ src/pair/      打卡配对状态机与配对异常
 src/compute/   班次归属、日类型判定、工时/加班/夜班/异常、月汇总
 src/report/    daily.csv / exceptions.csv / summary.csv / audit.md
 cmd/main/      CLI：tsa compute
+cmd/webdemo/   浏览器试算入口：导出 run_json / run_audit_md
+demo/          静态试算页面（由 scripts/build_demo.py 生成）
 testdata/      4 个场景及 expected/ 黄金输出
-scripts/       check_golden.sh 黄金比对、bench.py 性能基准
-docs/          方案与规则说明
+scripts/       check_golden.sh 黄金比对、bench.py 性能基准、build_demo.py 打包 Demo
+docs/          方案、规则说明、性能数据、验收对照表（ACCEPTANCE.md）
 ```
 
 ## 与同类项目的差异

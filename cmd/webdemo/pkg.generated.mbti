@@ -1,0 +1,15 @@
+// Generated file, DON'T EDIT IT
+package "jxd0503/timesheet-audit/cmd/webdemo"
+
+// Values
+pub fn run_audit_md(String, String, String) -> String
+
+pub fn run_json(String, String, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
