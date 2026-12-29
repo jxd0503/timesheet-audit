@@ -19,7 +19,7 @@
 | 6 | 至少一个可运行示例 / 最小样例 | 满足 | `testdata/basic/` 为最小样例（2 人 1 天），另外还有 `night_shift`（跨午夜）、`restday_ot`（休息日加班凭证）、`exceptions`（缺卡 / 重复打卡 / 请假 / 未审批加班）共 4 个场景；每个场景都带 `expected/` 黄金输出。`python scripts/build_demo.py` 会把 4 个场景打包进 `demo/`，在浏览器里直接试算。 |
 | 7 | 完整测试覆盖核心路径 | 满足 | 单元测试分布在各包 `*_test.mbt`（`timeutil`、`parse`、`pair`、`compute`、`report`），`moon test` 在 native 和 wasm-gc 后端均通过 32 项测试；`scripts/check_golden.sh` 对 4 个场景的 `daily.csv`、`exceptions.csv`、`summary.csv`、`audit.md` 逐字节比对；`scripts/bench.py` 覆盖 500 人 × 31 天的性能路径（数据见 `docs/BENCH.md`）。 |
 | 8 | 发布到 mooncakes.io | 满足 | 模块 `jxd0503/timesheet-audit@0.2.0` 已发布（2026-12-28），页面 <https://mooncakes.io/docs/jxd0503/timesheet-audit@0.2.0> 返回 200；`moon view jxd0503/timesheet-audit` 可查到版本、许可证与仓库地址。 |
-| 9 | 采用 OSI 认可的许可证 | 满足 | Apache License 2.0，全文见 `LICENSE`；`moon.mod` 中 `license = "Apache-2.0"`；README 与 mooncakes 页面均标注。 |
+| 9 | 采用 OSI 认可的许可证 | 满足 | Apache License 2.0，全文见 `LICENSE`；`moon.mod` 中 `license = "Apache-2.0"`；README 与 mooncakes 页面均标注。浏览器 Demo 脚本包含 MoonBit core 编译产物，上游开发者署名与完整 NOTICE 保留在根目录 `NOTICE`、`demo/NOTICE.txt`、生成脚本文件头与页面页脚。 |
 
 ## 二、本地一键复核
 

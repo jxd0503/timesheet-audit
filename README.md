@@ -195,4 +195,4 @@ python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 
 ## 许可证
 
-Apache-2.0，见 [LICENSE](LICENSE)。AI 辅助使用说明见 [PROVENANCE.md](PROVENANCE.md)，赛题方案与排期见 [docs/PLAN.md](docs/PLAN.md)。
+Apache-2.0，见 [LICENSE](LICENSE)。浏览器 Demo 脚本包含 MoonBit core 的编译产物，上游开发者署名与完整 NOTICE 见 [NOTICE](NOTICE)（Demo 目录内同时提供 `demo/NOTICE.txt`）。AI 辅助使用说明见 [PROVENANCE.md](PROVENANCE.md)，赛题方案与排期见 [docs/PLAN.md](docs/PLAN.md)。

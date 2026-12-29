@@ -146,4 +146,4 @@ python scripts/bench.py      # 500 employees x 31 days; results in docs/BENCH.md
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). AI-assistance disclosure is in [PROVENANCE.md](PROVENANCE.md); Chinese plan and rule reference are in [docs/PLAN.md](docs/PLAN.md) and [docs/RULES.md](docs/RULES.md).
+Apache-2.0, see [LICENSE](LICENSE). The browser demo bundle includes compiled output of MoonBit core; upstream developer attributions and the full NOTICE are in [NOTICE](NOTICE) (also bundled as `demo/NOTICE.txt`). AI-assistance disclosure is in [PROVENANCE.md](PROVENANCE.md); Chinese plan and rule reference are in [docs/PLAN.md](docs/PLAN.md) and [docs/RULES.md](docs/RULES.md).

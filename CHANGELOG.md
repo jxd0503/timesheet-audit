@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — 2026-12-29
+
+### Fixed
+
+- Preserve the upstream NOTICE attribution for the compiled MoonBit core code bundled in `demo/timesheet_audit_demo.js`: added root `NOTICE`, bundled `demo/NOTICE.txt`, a header comment in the generated JS, a visible attribution in the demo footer, and references in both READMEs.
+
 ## 0.2.0 — 2026-12-28
 
 ### Added
