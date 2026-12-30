@@ -246,3 +246,167 @@ test "dated leave applies only to the earliest shift of a multi-shift day" {
   assert_eq(r.daily[0].normal_minutes, 420)
   assert_eq(r.daily[1].normal_minutes, 420)
 }
+
+///|
+test "overlapping shifts tie-break by earlier start then rule order" {
+  let base = test_rules()
+  let rules = {
+    ..base,
+    shifts: [
+      {
+        id: "late",
+        name: "late",
+        start_min: 600,
+        end_min: 1080,
+        break_minutes: 60,
+        break_threshold_min: 360,
+      },
+      {
+        id: "early",
+        name: "early",
+        start_min: 480,
+        end_min: 960,
+        break_minutes: 60,
+        break_threshold_min: 360,
+      },
+    ],
+    default_shift: "early",
+  }
+  // 09:00 is 60 minutes before both windows, so the earlier start wins even
+  // though "late" is listed first.
+  let punches = [
+    punch("E1", "2026-12-28", "09:00", @model.In, 2),
+    punch("E1", "2026-12-28", "16:00", @model.Out, 3),
+  ]
+  let r = @compute.audit(rules, punches, [])
+  assert_eq(r.daily.length(), 1)
+  assert_eq(r.daily[0].shift_id, "early")
+  // Same start: the template listed first keeps the day.
+  let same = {
+    ..rules,
+    shifts: [
+      {
+        id: "first",
+        name: "first",
+        start_min: 510,
+        end_min: 1050,
+        break_minutes: 60,
+        break_threshold_min: 360,
+      },
+      {
+        id: "second",
+        name: "second",
+        start_min: 510,
+        end_min: 1050,
+        break_minutes: 60,
+        break_threshold_min: 360,
+      },
+    ],
+    default_shift: "first",
+  }
+  let r2 = @compute.audit(same, punches, [])
+  assert_eq(r2.daily[0].shift_id, "first")
+}
+
+///|
+test "audit result is independent of punch input order" {
+  let punches = [
+    punch("E2", "2026-12-28", "08:30", @model.In, 2),
+    punch("E2", "2026-12-28", "17:30", @model.Out, 3),
+    punch("E1", "2026-12-28", "22:00", @model.In, 4),
+    punch("E1", "2026-12-29", "06:00", @model.Out, 5),
+    punch("E1", "2026-12-27", "09:00", @model.In, 6),
+    punch("E1", "2026-12-27", "13:00", @model.Out, 7),
+    punch("E3", "2026-12-28", "08:40", @model.In, 8),
+    punch("E3", "2026-12-28", "17:20", @model.Out, 9),
+  ]
+  let adjustments = [
+    adjust("E1", "2026-12-27", @model.OtApproved, 240),
+    adjust("E2", "2026-12-28", @model.OtApproved, 60),
+    adjust("E2", "2026-12-28", @model.Leave, 60),
+  ]
+  let forward = @compute.audit(test_rules(), punches, adjustments)
+  let reversed_punches = []
+  for i = punches.length() - 1; i >= 0; i = i - 1 {
+    reversed_punches.push(punches[i])
+  }
+  let reversed_adj = []
+  for i = adjustments.length() - 1; i >= 0; i = i - 1 {
+    reversed_adj.push(adjustments[i])
+  }
+  let backward = @compute.audit(test_rules(), reversed_punches, reversed_adj)
+  assert_eq(forward, backward)
+}
+
+///|
+test "summary equals aggregation of daily rows and exceptions" {
+  let punches = [
+    punch("E1", "2026-12-28", "08:40", @model.In, 2),
+    punch("E1", "2026-12-28", "19:20", @model.Out, 3),
+    punch("E1", "2026-12-29", "08:30", @model.In, 4),
+    punch("E1", "2026-12-29", "17:20", @model.Out, 5),
+    punch("E2", "2026-12-27", "09:00", @model.In, 6),
+    punch("E2", "2026-12-27", "13:00", @model.Out, 7),
+    punch("E3", "2026-12-28", "08:30", @model.In, 8),
+  ]
+  let adjustments = [
+    adjust("E1", "2026-12-28", @model.OtApproved, 60),
+    adjust("E1", "2026-12-29", @model.Leave, 30),
+    adjust("E2", "2026-12-27", @model.OtApproved, 240),
+  ]
+  let r = @compute.audit(test_rules(), punches, adjustments)
+  for s in r.summaries {
+    let mut name = ""
+    let mut days_recorded = 0
+    let mut scheduled_minutes = 0
+    let mut normal_minutes = 0
+    let mut late_minutes = 0
+    let mut early_minutes = 0
+    let mut workday_ot_minutes = 0
+    let mut restday_ot_minutes = 0
+    let mut holiday_ot_minutes = 0
+    let mut night_minutes = 0
+    let mut missing_punch_days = 0
+    let mut exception_count = 0
+    for d in r.daily {
+      if d.employee_id == s.employee_id {
+        if d.name != "" {
+          name = d.name
+        }
+        days_recorded = days_recorded + 1
+        scheduled_minutes = scheduled_minutes + d.scheduled_minutes
+        normal_minutes = normal_minutes + d.normal_minutes
+        late_minutes = late_minutes + d.late_minutes
+        early_minutes = early_minutes + d.early_minutes
+        workday_ot_minutes = workday_ot_minutes + d.workday_ot_minutes
+        restday_ot_minutes = restday_ot_minutes + d.restday_ot_minutes
+        holiday_ot_minutes = holiday_ot_minutes + d.holiday_ot_minutes
+        night_minutes = night_minutes + d.night_minutes
+        if d.missing_punch {
+          missing_punch_days = missing_punch_days + 1
+        }
+      }
+    }
+    for e in r.exceptions {
+      if e.employee_id == s.employee_id {
+        exception_count = exception_count + 1
+      }
+    }
+    let expected : @model.MonthlySummary = {
+      employee_id: s.employee_id,
+      name,
+      days_recorded,
+      scheduled_minutes,
+      normal_minutes,
+      late_minutes,
+      early_minutes,
+      workday_ot_minutes,
+      restday_ot_minutes,
+      holiday_ot_minutes,
+      night_minutes,
+      missing_punch_days,
+      exception_count,
+    }
+    assert_eq(s, expected)
+  }
+}

@@ -48,11 +48,14 @@ fn floor_to(value : Int32, unit : Int32) -> Int32 {
 /// Distance is measured to the window [start, end], so a segment that starts
 /// shortly after a day shift ends is treated as overtime of that day shift
 /// rather than as an early arrival for the night shift.
+/// Ties are resolved deterministically: earlier candidate start wins, then the
+/// template that appears first in rules.shifts.
 /// Returns (shift date index, shift index in rules.shifts).
 fn locate_shift(rules : @model.RuleSet, start_abs : Int32) -> (Int32, Int32) {
   let base_day = start_abs / 1440
   let mut best_day = base_day
   let mut best_shift = 0
+  let mut best_start = 0
   let mut best_dist = 1000000000
   let deltas = [0, -1, 1]
   for si = 0; si < rules.shifts.length(); si = si + 1 {
@@ -69,10 +72,19 @@ fn locate_shift(rules : @model.RuleSet, start_abs : Int32) -> (Int32, Int32) {
       } else {
         0
       }
-      if dist < best_dist {
+      let better = if dist < best_dist {
+        true
+      } else if dist == best_dist {
+        candidate_start < best_start ||
+        (candidate_start == best_start && si < best_shift)
+      } else {
+        false
+      }
+      if better {
         best_dist = dist
         best_day = candidate_day
         best_shift = si
+        best_start = candidate_start
       }
     }
   }
@@ -244,6 +256,17 @@ pub fn audit(
       missing_days.set("\{pe.employee_id}|\{pe.date}", true)
     }
   }
+  // Bucket vouchers by (employee, shift date) once, so a large adjustment
+  // file does not turn the daily loop into rows x vouchers.
+  let adjustments_by_day : Map[String, Array[@model.Adjustment]] = Map([])
+  for adj in adjustments {
+    let adj_day = @timeutil.parse_date(adj.date) catch { _ => -1 }
+    let ak = "\{adj.employee_id}|\{adj_day}"
+    match adjustments_by_day.get(ak) {
+      Some(items) => items.push(adj)
+      None => adjustments_by_day.set(ak, [adj])
+    }
+  }
   for oi = 0; oi < order.length(); oi = oi + 1 {
     let idx = order[oi]
     let key = keys[idx]
@@ -267,14 +290,16 @@ pub fn audit(
     let mut leave_minutes = 0
     let mut approved_ot = 0
     if owns_day_adjustments {
-      for adj in adjustments {
-        if adj.employee_id == key.employee_id && adj.date == date {
-          match adj.kind {
-            @model.Leave => leave_minutes = leave_minutes + adj.minutes
-            @model.OtApproved => approved_ot = approved_ot + adj.minutes
-            _ => ()
+      match adjustments_by_day.get(day_key) {
+        Some(items) =>
+          for adj in items {
+            match adj.kind {
+              @model.Leave => leave_minutes = leave_minutes + adj.minutes
+              @model.OtApproved => approved_ot = approved_ot + adj.minutes
+              _ => ()
+            }
           }
-        }
+        None => ()
       }
     }
     leave_minutes = min_int(leave_minutes, scheduled_full)
@@ -559,72 +584,78 @@ pub fn summarize(
 ) -> Array[@model.MonthlySummary] {
   let ids : Array[String] = []
   let names : Array[String] = []
+  let days_recorded : Array[Int32] = []
+  let scheduled : Array[Int32] = []
+  let normal : Array[Int32] = []
+  let late : Array[Int32] = []
+  let early : Array[Int32] = []
+  let wd_ot : Array[Int32] = []
+  let rd_ot : Array[Int32] = []
+  let hol_ot : Array[Int32] = []
+  let night : Array[Int32] = []
+  let missing_days : Array[Int32] = []
+  let exc_counts : Array[Int32] = []
+  let index_of : Map[String, Int32] = Map([])
   for d in daily {
-    let mut found = -1
-    for i = 0; i < ids.length(); i = i + 1 {
-      if ids[i] == d.employee_id {
-        found = i
+    let idx = match index_of.get(d.employee_id) {
+      Some(i) => i
+      None => {
+        let i = ids.length()
+        index_of.set(d.employee_id, i)
+        ids.push(d.employee_id)
+        names.push("")
+        days_recorded.push(0)
+        scheduled.push(0)
+        normal.push(0)
+        late.push(0)
+        early.push(0)
+        wd_ot.push(0)
+        rd_ot.push(0)
+        hol_ot.push(0)
+        night.push(0)
+        missing_days.push(0)
+        exc_counts.push(0)
+        i
       }
     }
-    if found < 0 {
-      ids.push(d.employee_id)
-      names.push(d.name)
+    if d.name != "" {
+      names[idx] = d.name
+    }
+    days_recorded[idx] = days_recorded[idx] + 1
+    scheduled[idx] = scheduled[idx] + d.scheduled_minutes
+    normal[idx] = normal[idx] + d.normal_minutes
+    late[idx] = late[idx] + d.late_minutes
+    early[idx] = early[idx] + d.early_minutes
+    wd_ot[idx] = wd_ot[idx] + d.workday_ot_minutes
+    rd_ot[idx] = rd_ot[idx] + d.restday_ot_minutes
+    hol_ot[idx] = hol_ot[idx] + d.holiday_ot_minutes
+    night[idx] = night[idx] + d.night_minutes
+    if d.missing_punch {
+      missing_days[idx] = missing_days[idx] + 1
     }
   }
-  // Fill rows in a second pass so the order follows first appearance.
+  for e in exceptions {
+    match index_of.get(e.employee_id) {
+      Some(i) => exc_counts[i] = exc_counts[i] + 1
+      None => ()
+    }
+  }
   let out : Array[@model.MonthlySummary] = []
   for i = 0; i < ids.length(); i = i + 1 {
-    let id = ids[i]
-    let mut name = names[i]
-    let mut days_recorded = 0
-    let mut scheduled = 0
-    let mut normal = 0
-    let mut late = 0
-    let mut early = 0
-    let mut wd_ot = 0
-    let mut rd_ot = 0
-    let mut hol_ot = 0
-    let mut night = 0
-    let mut missing_days = 0
-    let mut exc_count = 0
-    for d in daily {
-      if d.employee_id == id {
-        if d.name != "" {
-          name = d.name
-        }
-        days_recorded = days_recorded + 1
-        scheduled = scheduled + d.scheduled_minutes
-        normal = normal + d.normal_minutes
-        late = late + d.late_minutes
-        early = early + d.early_minutes
-        wd_ot = wd_ot + d.workday_ot_minutes
-        rd_ot = rd_ot + d.restday_ot_minutes
-        hol_ot = hol_ot + d.holiday_ot_minutes
-        night = night + d.night_minutes
-        if d.missing_punch {
-          missing_days = missing_days + 1
-        }
-      }
-    }
-    for e in exceptions {
-      if e.employee_id == id {
-        exc_count = exc_count + 1
-      }
-    }
     out.push({
-      employee_id: id,
-      name,
-      days_recorded,
-      scheduled_minutes: scheduled,
-      normal_minutes: normal,
-      late_minutes: late,
-      early_minutes: early,
-      workday_ot_minutes: wd_ot,
-      restday_ot_minutes: rd_ot,
-      holiday_ot_minutes: hol_ot,
-      night_minutes: night,
-      missing_punch_days: missing_days,
-      exception_count: exc_count,
+      employee_id: ids[i],
+      name: names[i],
+      days_recorded: days_recorded[i],
+      scheduled_minutes: scheduled[i],
+      normal_minutes: normal[i],
+      late_minutes: late[i],
+      early_minutes: early[i],
+      workday_ot_minutes: wd_ot[i],
+      restday_ot_minutes: rd_ot[i],
+      holiday_ot_minutes: hol_ot[i],
+      night_minutes: night[i],
+      missing_punch_days: missing_days[i],
+      exception_count: exc_counts[i],
     })
   }
   out
