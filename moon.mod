@@ -3,7 +3,7 @@
 
 name = "jxd0503/timesheet-audit"
 
-version = "0.2.0"
+version = "0.2.1"
 
 readme = "README.md"
 

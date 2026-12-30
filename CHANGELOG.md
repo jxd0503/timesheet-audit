@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased — 2026-12-29
+## 0.2.1 — 2026-12-30
 
 ### Fixed
 
 - Preserve the upstream NOTICE attribution for the compiled MoonBit core code bundled in `demo/timesheet_audit_demo.js`: added root `NOTICE`, bundled `demo/NOTICE.txt`, a header comment in the generated JS, a visible attribution in the demo footer, and references in both READMEs.
+
+### Validation
+
+- `moon check --deny-warn` passes; `moon test --target all` passes 32 tests on native, wasm, wasm-gc and js; the demo loads and runs the four scenarios; GitHub Actions passes and GitHub Pages deploys the updated demo.
 
 ## 0.2.0 — 2026-12-28
 
