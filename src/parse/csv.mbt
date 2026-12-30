@@ -158,6 +158,21 @@ fn find_column(
 }
 
 ///|
+fn find_optional_column(
+  header : Array[String],
+  names : Array[String],
+) -> Int32? {
+  for i = 0; i < header.length(); i = i + 1 {
+    for name in names {
+      if header[i] == name {
+        return Some(i)
+      }
+    }
+  }
+  None
+}
+
+///|
 fn parse_punch_kind(
   text : String,
   line : Int32,
@@ -191,7 +206,10 @@ pub fn parse_punches(text : String) -> Array[@model.Punch] raise ParseError {
     "timestamp",
   )
   let type_col = find_column(header, ["type", "direction", "类型"], "type")
-  let device_col = find_column(header, ["device", "设备"], "device")
+  let device_col = match find_optional_column(header, ["device", "设备"]) {
+    Some(i) => i
+    None => -1
+  }
   let punches : Array[@model.Punch] = []
   for r = 1; r < rows.length(); r = r + 1 {
     let row = rows[r]
@@ -218,7 +236,11 @@ pub fn parse_punches(text : String) -> Array[@model.Punch] raise ParseError {
       minute,
       abs_minute,
       kind,
-      device: row.fields[device_col].trim().to_owned(),
+      device: if device_col >= 0 {
+        row.fields[device_col].trim().to_owned()
+      } else {
+        ""
+      },
       line: row.line,
     })
   }
@@ -272,8 +294,12 @@ pub fn parse_adjustments(
     if minutes < 0 {
       raise ParseError("line \{row.line}: minutes must not be negative")
     }
+    let employee_id = row.fields[id_col].trim().to_owned()
+    if employee_id == "" {
+      raise ParseError("line \{row.line}: empty employee_id")
+    }
     items.push({
-      employee_id: row.fields[id_col].trim().to_owned(),
+      employee_id,
       date: @timeutil.format_date(day_index),
       kind,
       minutes,

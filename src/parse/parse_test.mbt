@@ -86,3 +86,87 @@ test "adjustments parse voucher types" {
   assert_eq(items[0].minutes, 1050)
   assert_eq(items[1].kind, @model.OtApproved)
 }
+
+///|
+test "rules rejects fractional numbers instead of truncating" {
+  let text = "{\"shifts\":[{\"id\":\"day\",\"start\":\"08:30\",\"end\":\"17:30\"}],\"grace_late_min\":5.5}"
+  let ok = try {
+    @parse.parse_rules(text) |> ignore
+    false
+  } catch {
+    @parse.ParseError(msg) =>
+      msg.contains("grace_late_min") && msg.contains("integer")
+  }
+  assert_true(ok)
+}
+
+///|
+test "rules rejects duplicate shift ids" {
+  let text = "{\"shifts\":[{\"id\":\"day\",\"start\":\"08:00\",\"end\":\"17:00\"},{\"id\":\"day\",\"start\":\"09:00\",\"end\":\"18:00\"}]}"
+  let ok = try {
+    @parse.parse_rules(text) |> ignore
+    false
+  } catch {
+    @parse.ParseError(msg) => msg.contains("duplicated")
+  }
+  assert_true(ok)
+}
+
+///|
+test "rules rejects negative grace and rest settings" {
+  for
+    field in [
+      "grace_late_min", "grace_early_min", "min_rest_min", "max_continuous_min",
+    ] {
+    let text = "{\"shifts\":[{\"id\":\"day\"}],\"\{field}\":-1}"
+    let ok = try {
+      @parse.parse_rules(text) |> ignore
+      false
+    } catch {
+      @parse.ParseError(msg) => msg.contains(field)
+    }
+    assert_true(ok)
+  }
+  let text = "{\"shifts\":[{\"id\":\"day\",\"start\":\"08:00\",\"end\":\"17:00\",\"break_threshold_min\":-1}]}"
+  let ok = try {
+    @parse.parse_rules(text) |> ignore
+    false
+  } catch {
+    @parse.ParseError(msg) => msg.contains("break_threshold_min")
+  }
+  assert_true(ok)
+}
+
+///|
+test "rules rejects empty workweek" {
+  let text = "{\"shifts\":[{\"id\":\"day\"}],\"workweek\":[]}"
+  let ok = try {
+    @parse.parse_rules(text) |> ignore
+    false
+  } catch {
+    @parse.ParseError(msg) => msg.contains("workweek")
+  }
+  assert_true(ok)
+}
+
+///|
+test "punches accepts CSV without device column" {
+  let text = "employee_id,name,timestamp,type\nE1,张三,2026-12-28 08:30,in\nE1,张三,2026-12-28 17:30,out\n"
+  let punches = @parse.parse_punches(text)
+  assert_eq(punches.length(), 2)
+  assert_eq(punches[0].device, "")
+  assert_eq(punches[1].device, "")
+}
+
+///|
+test "adjustments reject empty employee_id" {
+  let text = "employee_id,date,type,minutes,note\n,2026-12-28,ot_approved,60,blank\n"
+  let ok = try {
+    @parse.parse_adjustments(text) |> ignore
+    false
+  } catch {
+    @parse.ParseError(msg) =>
+      msg.contains("line 2") && msg.contains("employee_id")
+  }
+  assert_true(ok)
+}

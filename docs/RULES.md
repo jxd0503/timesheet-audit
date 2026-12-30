@@ -18,7 +18,7 @@
 
 ## 日核算规则
 
-1. **班次归属**：对每段区间取其开始时间，选择班次时段 `[start, end)` 与之距离最近的班次模板（落在时段内距离为 0，否则取到最近端点的距离）；候选班次日为该日、前一日、后一日。同一员工同一天命中两个不同班次时，按（员工，班次日，班次模板）拆成两条日结果。按日期填写的 `leave`、`ot_approved` 只作用于当天最早开始的班次。
+1. **班次归属**：对每段区间取其开始时间，选择班次时段 `[start, end)` 与之距离最近的班次模板（落在时段内距离为 0，否则取到最近端点的距离）；候选班次日为该日、前一日、后一日。距离相同时取候选开始时间更早的班次，仍相同则取 `rules.shifts` 中靠前的模板。同一员工同一天命中两个不同班次时，按（员工，班次日，班次模板）拆成两条日结果。按日期填写的 `leave`、`ot_approved` 只作用于当天最早开始的班次。
 2. **日类型**：日期在 `holidays` → `Holiday`；在 `make_up_workdays` → `Workday`；否则星期在 `workweek` → `Workday`；其余 → `Restday`。
 3. **应出勤** `SHIFT-01` =（班次结束 − 班次开始）− 午休 − 请假抵扣（不超过班次净时长）。
 4. **毛工时** = 该员工该班次日、该班次模板下所有区间时长之和。
@@ -43,3 +43,9 @@
 - `night_minutes`：夜班分钟标签
 - `missing_punch`：该员工该日存在 ATT-01/ATT-02 异常
 - `overtime_unapproved_minutes`：未获审批、不计薪的加班分钟
+
+## 输入校验
+
+- `rules.json`：`shifts` 至少一个、班次 `id` 不重复、`default_shift` 必须存在；`rounding_min >= 1`；`grace_late_min`、`grace_early_min`、`min_rest_min`、`max_continuous_min`、`break_threshold_min` 不得为负；`workweek` 至少含一个 1..7 的星期；所有整数字段拒绝小数（不会被静默截断）。
+- `punches.csv`：`device`（`设备`）列可省略，省略时设备记为空字符串；时间戳、打卡类型与必填列缺失会报错并带行号。
+- `adjustments.csv`：`employee_id`、日期、类型与分钟数均校验，`minutes` 不得为负，空 `employee_id` 会被拒绝。

@@ -9,7 +9,13 @@ fn get_field(obj : Map[String, @json.Json], key : String) -> @json.Json? {
 ///|
 fn json_as_int(value : @json.Json, what : String) -> Int32 raise ParseError {
   match value {
-    @json.Json::Number(d, ..) => d.to_int()
+    @json.Json::Number(d, ..) => {
+      let i = d.to_int()
+      if i.to_double() != d {
+        raise ParseError("\{what} must be an integer")
+      }
+      i
+    }
     _ => raise ParseError("\{what} must be a number")
   }
 }
@@ -100,6 +106,9 @@ fn parse_shift(
   if break_minutes < 0 || break_minutes >= end_min - start_min {
     raise ParseError("shifts[\{index}].break_minutes is out of range")
   }
+  if break_threshold_min < 0 {
+    raise ParseError("shifts[\{index}].break_threshold_min must be >= 0")
+  }
   { id, name, start_min, end_min, break_minutes, break_threshold_min, }
 }
 
@@ -123,8 +132,14 @@ pub fn parse_rules(text : String) -> @model.RuleSet raise ParseError {
     raise ParseError("shifts must contain at least one shift")
   }
   let shifts : Array[@model.ShiftDef] = []
+  let seen_shift_ids : Map[String, Bool] = Map([])
   for i = 0; i < shift_values.length(); i = i + 1 {
-    shifts.push(parse_shift(shift_values[i], i))
+    let shift = parse_shift(shift_values[i], i)
+    if seen_shift_ids.contains(shift.id) {
+      raise ParseError("shifts[\{i}].id '\{shift.id}' is duplicated")
+    }
+    seen_shift_ids.set(shift.id, true)
+    shifts.push(shift)
   }
   let default_shift = string_field(obj, "default_shift", shifts[0].id)
   let mut seen_default = false
@@ -140,6 +155,12 @@ pub fn parse_rules(text : String) -> @model.RuleSet raise ParseError {
   }
   let grace_late_min = int_field(obj, "grace_late_min", 0)
   let grace_early_min = int_field(obj, "grace_early_min", 0)
+  if grace_late_min < 0 {
+    raise ParseError("grace_late_min must be >= 0")
+  }
+  if grace_early_min < 0 {
+    raise ParseError("grace_early_min must be >= 0")
+  }
   let rounding_min = int_field(obj, "rounding_min", 1)
   if rounding_min < 1 {
     raise ParseError("rounding_min must be >= 1")
@@ -154,8 +175,17 @@ pub fn parse_rules(text : String) -> @model.RuleSet raise ParseError {
   }
   let min_rest_min = int_field(obj, "min_rest_min", 660)
   let max_continuous_min = int_field(obj, "max_continuous_min", 720)
+  if min_rest_min < 0 {
+    raise ParseError("min_rest_min must be >= 0")
+  }
+  if max_continuous_min < 0 {
+    raise ParseError("max_continuous_min must be >= 0")
+  }
   let workweek = match get_field(obj, "workweek") {
     Some(@json.Json::Array(items)) => {
+      if items.length() == 0 {
+        raise ParseError("workweek must contain at least one weekday (1..7)")
+      }
       let days : Array[Int32] = []
       for item in items {
         let d = json_as_int(item, "workweek[]")
