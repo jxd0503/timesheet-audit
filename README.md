@@ -7,6 +7,10 @@
 > 它解决的是**事后核算**：实际上了多少班、加班该认多少、哪里对不上、依据是哪条规则。
 > 它不做**事前排班**（排谁上班、优化班表），也不做工资/个税计算。
 
+![timesheet-audit 浏览器试算 Demo](docs/assets/demo-screenshot.png)
+
+> 在线试算：<https://jxd0503.github.io/timesheet-audit/> ｜ 设计与取舍见 [docs/DESIGN.md](docs/DESIGN.md)
+
 ## 为什么需要它
 
 月末算工时最容易被这些情况绕晕：跨午夜夜班归属哪天、午休扣不扣、迟到 5 分钟宽限、调休上班日、补卡凭证、没有审批单的加班算不算。  
@@ -174,7 +178,7 @@ cmd/webdemo/   浏览器试算入口：导出 run_json / run_audit_md
 demo/          静态试算页面（由 scripts/build_demo.py 生成）
 testdata/      4 个场景及 expected/ 黄金输出
 scripts/       check_golden.sh 黄金比对、bench.py 性能基准、build_demo.py 打包 Demo
-docs/          方案、规则说明、性能数据、验收对照表（ACCEPTANCE.md）
+docs/          设计说明（DESIGN.md）、规则说明、性能数据、验收对照表（ACCEPTANCE.md）
 ```
 
 ## 与同类项目的差异
