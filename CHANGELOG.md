@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.2 — 2026-12-30
+
+### Changed
+
+- `audit()` buckets leave and approved-overtime vouchers by (employee, shift date) once instead of scanning all adjustments per daily row.
+- `summarize()` aggregates daily rows and exception counts in one pass with a Map index, keeping first-appearance employee order and name override semantics.
+- Shift tie-breaking is explicit: nearest scheduled window, then earlier candidate start, then the earlier template in `rules.shifts`; documented in `docs/RULES.md`.
+- `docs/BENCH.md` now records 500 × 31 and 2000 × 31 scaling runs after the linearization.
+
+### Fixed
+
+- `rules.json` rejects fractional values in integer fields instead of silently truncating, duplicate shift ids, negative grace/rest/continuous/break-threshold settings, and an empty `workweek`.
+- `punches.csv` treats the `device` column as truly optional (empty string when omitted).
+- `adjustments.csv` rejects rows with an empty `employee_id`.
+
+### Added
+
+- Unit tests for tie-breaking, input-order invariance, monthly summary aggregation invariants, optional device column, empty adjustment employee id, and rule validation.
+- Golden scenario `testdata/mixed`: night shift, leave, multiple shifts on one day, partial overtime approval, holiday/restday overtime and a missing punch in one case.
+
+### Validation
+
+- `moon check --deny-warn` passes; `moon test --target all` passes 41 tests on native, wasm, wasm-gc and js; all five golden scenarios match expected outputs.
+
 ## 0.2.1 — 2026-12-30
 
 ### Fixed

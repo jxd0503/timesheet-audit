@@ -1,0 +1,4 @@
+employee_id,date,type,minutes,note
+E101,2026-12-28,leave,60,上午请假一小时
+E101,2026-12-28,ot_approved,60,晚间延班已批准
+E102,2026-12-25,ot_approved,180,节假日值班已批准

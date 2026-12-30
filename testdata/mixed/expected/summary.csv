@@ -1,0 +1,3 @@
+employee_id,name,days_recorded,scheduled_minutes,normal_minutes,late_minutes,early_minutes,workday_ot_minutes,restday_ot_minutes,holiday_ot_minutes,night_minutes,missing_punch_days,exception_count
+E102,组合场景,2,960,0,0,0,0,0,180,0,0,1
+E101,组合场景,2,840,840,0,0,60,0,0,420,0,1

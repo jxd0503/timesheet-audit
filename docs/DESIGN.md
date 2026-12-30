@@ -111,13 +111,13 @@ WORK-01   gross=540m break=-60m (threshold=360m) net=480m cap=480m -> normal=480
 
 验证分三层，分别锁住不同粒度的行为：
 
-1. **单元测试**：`timeutil`、`parse`、`pair`、`compute`、`report` 各包共 32 项，覆盖日期往返、非法输入、引号/CRLF/BOM、配对异常、跨午夜、同日多班次、加班取整、审批额度、补卡、月汇总等。
-2. **黄金场景**：`basic`（基础白班）、`night_shift`（跨午夜夜班）、`restday_ot`（休息日加班+审批）、`exceptions`（缺卡/孤立卡/重复卡/请假/未审批加班），每个场景的四个预期输出逐字节比对。
-3. **CI 与多后端**：GitHub Actions 在 Ubuntu、macOS、Windows 三平台执行 `moon check --deny-warn`、格式检查、`moon test --target all` 和 release 模式测试；Ubuntu 额外跑黄金场景脚本。本地 `moon test --target all` 在 native、wasm、wasm-gc、js 后端均为 32 项通过。
+1. **单元测试**：`timeutil`、`parse`、`pair`、`compute`、`report` 各包共 41 项，覆盖日期往返、非法输入、引号/CRLF/BOM、配对异常、跨午夜、同日多班次、加班取整、审批额度、补卡、月汇总、输入行序无关性与校验边界等。
+2. **黄金场景**：`basic`（基础白班）、`night_shift`（跨午夜夜班）、`restday_ot`（休息日加班+审批）、`exceptions`（缺卡/孤立卡/重复卡/请假/未审批加班）、`mixed`（夜班、请假、同日多班次、部分审批、节假日/休息日加班与缺卡组合），每个场景的四个预期输出逐字节比对。
+3. **CI 与多后端**：GitHub Actions 在 Ubuntu、macOS、Windows 三平台执行 `moon check --deny-warn`、格式检查、`moon test --target all` 和 release 模式测试；Ubuntu 额外跑黄金场景脚本。本地 `moon test --target all` 在 native、wasm、wasm-gc、js 后端均为 41 项通过。
 
 ## 7. 已知边界与后续方向
 
-当前版本（v0.2.1）的边界：
+当前版本（v0.2.2）的边界：
 
 - 同一员工同一天做两个不同班次时，按班次拆成两行；凭证只作用于当天最早班次
 - 只核算分钟，不折算金额、不算个税、不生成工资条

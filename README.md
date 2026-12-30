@@ -47,7 +47,7 @@ moon run cmd/main -- compute \
   --rules testdata/rules.json \
   --out out/basic_json --format json
 
-# 全部 4 个场景与黄金输出比对
+# 全部 5 个场景与黄金输出比对
 bash scripts/check_golden.sh
 python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 ```
@@ -176,7 +176,7 @@ src/report/    daily.csv / exceptions.csv / summary.csv / audit.md
 cmd/main/      CLI：tsa compute
 cmd/webdemo/   浏览器试算入口：导出 run_json / run_audit_md
 demo/          静态试算页面（由 scripts/build_demo.py 生成）
-testdata/      4 个场景及 expected/ 黄金输出
+testdata/      5 个场景及 expected/ 黄金输出
 scripts/       check_golden.sh 黄金比对、bench.py 性能基准、build_demo.py 打包 Demo
 docs/          设计说明（DESIGN.md）、规则说明、性能数据、验收对照表（ACCEPTANCE.md）
 ```

@@ -98,6 +98,13 @@ def main():
             "adjust": (ROOT / "testdata" / "exceptions" / "adjustments.csv").read_text(encoding="utf-8").strip(),
             "rules": rules,
         },
+        "mixed": {
+            "label": "组合场景",
+            "desc": "同日白班 + 夜班、请假、部分加班审批、节假日/休息日加班与缺卡。",
+            "punches": (ROOT / "testdata" / "mixed" / "punches.csv").read_text(encoding="utf-8").strip(),
+            "adjust": (ROOT / "testdata" / "mixed" / "adjustments.csv").read_text(encoding="utf-8").strip(),
+            "rules": rules,
+        },
     }
     (DEMO / "scenarios.js").write_text(
         "window.DEMO_SCENARIOS = " + json.dumps(scenarios, ensure_ascii=False, indent=2) + ";\n",

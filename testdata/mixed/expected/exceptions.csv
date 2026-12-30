@@ -1,0 +1,4 @@
+date,employee_id,code,rule_id,minutes,message
+2026-12-27,E102,UNAPPROVED_OVERTIME,OT-04,240,240m overtime has no approval voucher and is not paid
+2026-12-28,E101,UNAPPROVED_OVERTIME,OT-04,60,60m overtime has no approval voucher and is not paid
+2026-12-29,E103,MISSING_OUT,ATT-01,0,missing out-punch after 08:30 in-punch; pair not closed
