@@ -18,7 +18,7 @@ Month-end timesheet calculation gets messy around overnight shifts, unpaid break
 
 ## Quick start
 
-Requires [MoonBit](https://www.moonbitlang.com/download) (verified with `moon 0.1.20261218`).
+Requires [MoonBit](https://www.moonbitlang.com/download) (verified with `moonc v1.0.0-rc3+59b6157b9` and `moon 0.1.20261218`, meeting the December hackathon requirement of `moonc >= 1.0.0-rc3`).
 
 ```bash
 # unit tests

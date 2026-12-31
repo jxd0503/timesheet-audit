@@ -22,7 +22,7 @@
 
 ## 快速开始
 
-前置：安装 [MoonBit](https://www.moonbitlang.com/download)（本仓库在 `moon 0.1.20261218` 上验证）。
+前置：安装 [MoonBit](https://www.moonbitlang.com/download)（本仓库在 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218` 上验证，满足 12 月赛 `moonc >= 1.0.0-rc3` 的要求）。
 
 ```bash
 # 运行单元测试

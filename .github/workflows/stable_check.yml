@@ -29,6 +29,9 @@ jobs:
         run: |
           moon update
 
+      - name: moon build
+        run: moon build --target all
+
       - name: moon check
         run: moon check --deny-warn
 
