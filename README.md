@@ -9,7 +9,7 @@
 
 ![timesheet-audit 浏览器试算 Demo](docs/assets/demo-screenshot.png)
 
-> 在线试算：<https://jxd0503.github.io/timesheet-audit/> ｜ 设计与取舍见 [docs/DESIGN.md](docs/DESIGN.md)
+> 在线试算：<https://jxd0503.github.io/timesheet-audit/> ｜ [演示视频（33 秒）](docs/assets/timesheet-audit-demo.mp4) ｜ 设计与取舍见 [docs/DESIGN.md](docs/DESIGN.md)
 
 ## 为什么需要它
 
@@ -178,7 +178,7 @@ cmd/webdemo/   浏览器试算入口：导出 run_json / run_audit_md
 demo/          静态试算页面（由 scripts/build_demo.py 生成）
 testdata/      5 个场景及 expected/ 黄金输出
 scripts/       check_golden.sh 黄金比对、bench.py 性能基准、build_demo.py 打包 Demo
-docs/          设计说明（DESIGN.md）、规则说明、性能数据、验收对照表（ACCEPTANCE.md）
+docs/          设计说明（DESIGN.md）、规则说明、性能数据、验收对照表（ACCEPTANCE.md）、验收提交文案（ACCEPTANCE_SUBMISSION.md）
 ```
 
 ## 与同类项目的差异
@@ -199,4 +199,4 @@ python scripts/bench.py      # 500 人 × 31 天性能基准，见 docs/BENCH.md
 
 ## 许可证
 
-Apache-2.0，见 [LICENSE](LICENSE)。浏览器 Demo 脚本包含 MoonBit core 的编译产物，上游开发者署名与完整 NOTICE 见 [NOTICE](NOTICE)（Demo 目录内同时提供 `demo/NOTICE.txt`）。AI 辅助使用说明见 [PROVENANCE.md](PROVENANCE.md)，赛题方案与排期见 [docs/PLAN.md](docs/PLAN.md)。
+Apache-2.0，见 [LICENSE](LICENSE)。浏览器 Demo 脚本包含 MoonBit core 的编译产物，上游开发者署名与完整 NOTICE 见 [NOTICE](NOTICE)（Demo 目录内同时提供 `demo/NOTICE.txt`）。AI 辅助使用说明见 [PROVENANCE.md](PROVENANCE.md)，项目方案与当前状态见 [docs/PLAN.md](docs/PLAN.md)。

@@ -6,7 +6,7 @@ It covers **after-the-fact auditing**: how long someone actually worked, how muc
 
 ![timesheet-audit browser demo](docs/assets/demo-screenshot.png)
 
-> Live demo: <https://jxd0503.github.io/timesheet-audit/> | Design notes and trade-offs: [docs/DESIGN.md](docs/DESIGN.md) (Chinese)
+> Live demo: <https://jxd0503.github.io/timesheet-audit/> | [Demo video (33 s)](docs/assets/timesheet-audit-demo.mp4) | Design notes and trade-offs: [docs/DESIGN.md](docs/DESIGN.md) (Chinese)
 
 ## Why
 

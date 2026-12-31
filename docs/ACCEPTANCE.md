@@ -5,6 +5,8 @@
 - 仓库：<https://github.com/jxd0503/timesheet-audit>
 - 版本：`v0.2.2`（mooncakes：<https://mooncakes.io/docs/jxd0503/timesheet-audit@0.2.2>）
 - 浏览器试算 Demo：<https://jxd0503.github.io/timesheet-audit/>（源码在 `demo/`，由 `scripts/build_demo.py` 生成）
+- 演示视频：`docs/assets/timesheet-audit-demo.mp4`（33 秒，含 5 个场景切换、异常 / 月汇总 / 规则轨迹与重新核算）
+- 验收提交文案：`docs/ACCEPTANCE_SUBMISSION.md`
 - 核对日期：2026-12-30
 
 ## 一、阶段三验收要求（9 条）
